@@ -1,0 +1,66 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tank Strike</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#1d2416;color:#f0f5e6;font:700 18px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;display:flex;flex-direction:column;align-items:center}
+header{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;gap:10px;flex-wrap:wrap}h1{margin:0;font-size:22px;color:#ffd166}.stat{color:#c5d6a8}
+#radar{width:calc(100% - 32px);max-width:900px;background:#0f1a10;border:3px solid #4caf50;border-radius:14px;padding:12px 16px;text-align:center;font-size:30px;color:#7dff8a;font-family:ui-monospace,Menlo,monospace;text-shadow:0 0 10px #2f8f3a}
+#radar small{display:block;font:600 14px system-ui;color:#9fc79f;text-shadow:none;margin-bottom:4px}
+#field{position:relative;width:calc(100% - 32px);max-width:900px;height:300px;margin-top:12px;border-radius:14px;overflow:hidden;background:linear-gradient(#7fa7c9,#b9d3e6 55%,#6b7d3a 55%,#55652c)}
+#fog{position:absolute;left:12%;right:0;top:0;bottom:62px;background:repeating-linear-gradient(90deg,#d8dde0cc 0 40px,#c9cfd3cc 40px 80px);transition:opacity .6s}
+#me{position:absolute;left:2%;bottom:60px;font-size:46px;transform:scaleX(-1)}
+#enemy{position:absolute;bottom:60px;font-size:44px;opacity:0;transition:opacity .4s;transform:translateX(-50%)}
+#shell{position:absolute;width:12px;height:12px;border-radius:50%;background:#222;display:none;transform:translate(-50%,50%)}
+#boom{position:absolute;font-size:64px;display:none;transform:translate(-50%,30%)}
+#ticks{position:absolute;left:12%;right:2%;bottom:0;height:60px;display:flex}
+.tk{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;cursor:pointer;font-size:15px;color:#f4f7e8;border-left:1px solid #ffffff33}
+.tk:before{content:"";width:3px;height:14px;background:#f4f7e8;margin-bottom:4px}
+.tk:hover{background:#ffffff22}.tk.aim{background:#ffd16655;color:#ffd166}.tk.miss{color:#ff8a80;text-decoration:line-through}
+#cross{position:absolute;bottom:100px;font-size:34px;transform:translateX(-50%);display:none;color:#ff5252}
+#ctrl{display:flex;gap:14px;align-items:center;margin:14px;flex-wrap:wrap;justify-content:center}
+button{font:800 22px system-ui;background:#ffd166;color:#222;border:0;border-radius:14px;padding:12px 30px;cursor:pointer}button:disabled{opacity:.4;cursor:default}
+#msg{min-height:56px;max-width:900px;text-align:center;padding:0 16px;font-size:19px}.ok{color:#ffd166}.no{color:#ffab91}.hint{color:#9be7ff}
+#hp{letter-spacing:3px}
+#box{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center}#box div{background:#26321c;border:3px solid #ffd166;border-radius:20px;padding:26px 32px;text-align:center;max-width:92vw}#box h2{margin:0 0 8px;color:#ffd166;font-size:30px}#box p{font-weight:500}
+</style></head><body>
+<header><h1>🛡 Tank Strike</h1><span class="stat" id="lv"></span><span class="stat">Броня: <span id="hp"></span></span><span class="stat" id="sc"></span></header>
+<div id="radar"><small>РАДАР ПЕРЕХВАТИЛ: враг стоит в точке x, где</small><span id="eq"></span></div>
+<div id="field"><div id="fog"></div><div id="me">🚜</div><div id="enemy">🛡️</div><div id="cross">⌖</div><div id="shell"></div><div id="boom">💥</div><div id="ticks"></div></div>
+<div id="ctrl"><span>Цель: x = <b id="aimv">?</b></span><button id="fire" disabled>ОГОНЬ!</button></div>
+<div id="msg"></div>
+<div id="box"><div><h2 id="bt">Tank Strike</h2><p id="bp">Враг спрятался в тумане. Радар даёт уравнение: реши его, наведи пушку на x и стреляй.<br>Промах — враг стреляет в ответ (−1 броня). Каждое уравнение = один выстрел.</p><button id="bb">В БОЙ</button></div></div>
+<script>
+const MIN=-5,MAX=12;
+const LV=[
+{n:'Подобные слагаемые',e:[
+['7x − 2x = 25',x=>7*x-2*x,x=>25,5],['8x − 3x = 40',x=>8*x-3*x,x=>40,8],['6x − x + 3 = 18',x=>6*x-x+3,x=>18,3],['2x + 3x + 1 = −9',x=>2*x+3*x+1,x=>-9,-2]]},
+{n:'Перенос через =',e:[
+['x + 6 = 4',x=>x+6,x=>4,-2],['3x + 5 = 20',x=>3*x+5,x=>20,5],['2x + 9 = 5x − 3',x=>2*x+9,x=>5*x-3,4],['4x − 7 = 2x + 5',x=>4*x-7,x=>2*x+5,6],['y = 2x − 1,  y = 9',x=>2*x-1,x=>9,5]]},
+{n:'Скобки',e:[
+['5(x − 3) = 2x + 6',x=>5*(x-3),x=>2*x+6,7],['3(2x + 4) = 30',x=>3*(2*x+4),x=>30,3],['−2(x − 5) = 4',x=>-2*(x-5),x=>4,3],['4(x + 1) + 2x = 34',x=>4*(x+1)+2*x,x=>34,5]]},
+{n:'БОСС: скобки с двух сторон',e:[
+['3(x + 2) − 4 = 2(x + 5)',x=>3*(x+2)-4,x=>2*(x+5),8],['4(x − 2) = 2x + 6',x=>4*(x-2),x=>2*x+6,7],['2(3x − 1) = 4(x + 2)',x=>2*(3*x-1),x=>4*(x+2),5]]}];
+let lv=0,i=0,hp=4,score=0,aim=null,busy=false,tries=0;
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const N=MAX-MIN+1;
+for(let v=MIN;v<=MAX;v++){const t=document.createElement('div');t.className='tk';t.textContent=v;t.dataset.v=v;t.onclick=()=>pick(v);$('ticks').appendChild(t)}
+function posX(v){const f=$('field').clientWidth,l=f*.12,r=f*.98;return l+(v-MIN+.5)*(r-l)/N}
+function pick(v){if(busy)return;aim=v;$('aimv').textContent=v;document.querySelectorAll('.tk').forEach(t=>t.classList.toggle('aim',+t.dataset.v===v));const c=$('cross');c.style.display='block';c.style.left=posX(v)+'px';$('fire').disabled=false}
+function load(){const q=LV[lv].e[i];$('eq').textContent=q[0];aim=null;tries=0;$('aimv').textContent='?';$('fire').disabled=true;$('cross').style.display='none';
+document.querySelectorAll('.tk').forEach(t=>t.classList.remove('aim','miss'));$('enemy').style.opacity=0;$('fog').style.opacity=1;$('boom').style.display='none';$('msg').textContent='';upd()}
+function upd(){$('lv').textContent=`Уровень ${lv+1}/${LV.length}: ${LV[lv].n} · цель ${i+1}/${LV[lv].e.length}`;$('hp').textContent='■'.repeat(hp)+'□'.repeat(Math.max(0,4-hp));$('sc').textContent=`Очки ${score}`}
+async function shoot(v){const s=$('shell'),f=$('field'),x0=f.clientWidth*.06,x1=posX(v),y0=90,h=f.clientHeight;s.style.display='block';
+for(let k=0;k<=40;k++){const t=k/40,x=x0+(x1-x0)*t,y=y0+Math.sin(Math.PI*t)*(h*.7)-(y0-60)*t;s.style.left=x+'px';s.style.bottom=y+'px';await sleep(18)}s.style.display='none'}
+$('fire').onclick=async()=>{if(busy||aim===null)return;busy=true;$('fire').disabled=true;const q=LV[lv].e[i];await shoot(aim);const b=$('boom');b.style.left=posX(aim)+'px';b.style.bottom='60px';b.style.display='block';
+if(aim===q[3]){$('fog').style.opacity=0;const en=$('enemy');en.style.left=posX(aim)+'px';en.style.opacity=1;await sleep(250);en.textContent='🔥';const pts=tries===0?20:10;score+=pts;
+$('msg').innerHTML=`<span class="ok">ПОПАДАНИЕ! x = ${q[3]}: левая часть ${q[1](q[3])}, правая ${q[2](q[3])} — равны. +${pts}</span>`;upd();await sleep(1700);en.textContent='🛡️';next()}
+else{tries++;hp--;document.querySelector(`.tk[data-v="${aim}"]`).classList.add('miss');const L=q[1](aim),R=q[2](aim);
+let h=`<span class="no">Мимо. Проверка x = ${aim}: левая часть = ${L}, правая = ${R}. Не равны. Враг стреляет: −1 броня.</span>`;
+if(tries>=2)h+=`<br><span class="hint">Подсказка: ${hint(lv)}</span>`;$('msg').innerHTML=h;upd();await sleep(700);b.style.display='none';
+if(hp<=0){over();return}busy=false;aim=null;$('aimv').textContent='?';$('cross').style.display='none';document.querySelectorAll('.tk').forEach(t=>t.classList.remove('aim'))}};
+function hint(l){return['сначала сложи иксы: танки к танкам, снаряды к снарядам.','перенеси иксы влево, числа вправо. Переходит через = → меняет знак.','раскрой скобку: число умножается на КАЖДОЕ слагаемое внутри.','раскрой обе скобки, потом иксы влево, числа вправо.'][l]}
+function next(){busy=false;if(i+1<LV[lv].e.length){i++;load();return}
+const last=lv+1>=LV.length;$('bt').textContent=last?'ПОБЕДА!':`Уровень ${lv+1} зачищен`;$('bp').textContent=last?`Все враги уничтожены. Очки: ${score}, броня: ${hp}/4.`:`Броня восстановлена. Дальше: ${LV[lv+1].n}.`;
+$('bb').textContent=last?'ЕЩЁ РАЗ':'ДАЛЬШЕ';$('bb').onclick=()=>{$('box').style.display='none';if(last){lv=0;score=0}else lv++;i=0;hp=4;load()};$('box').style.display='flex'}
+function over(){$('bt').textContent='Танк подбит';$('bp').textContent=`Броня кончилась. Уровень ${lv+1} начнётся заново. Подставляй x и проверяй: левая часть должна равняться правой.`;$('bb').textContent='РЕМОНТ И В БОЙ';
+$('bb').onclick=()=>{$('box').style.display='none';i=0;hp=4;load()};$('box').style.display='flex';busy=false}
+$('bb').onclick=()=>{$('box').style.display='none';load()};upd();
+</script></body></html>

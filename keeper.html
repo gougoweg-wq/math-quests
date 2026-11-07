@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fraction Keeper</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0e3b22;color:#f2fff6;font:700 18px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;display:flex;flex-direction:column;align-items:center}
+header{width:100%;max-width:860px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;gap:10px;flex-wrap:wrap}h1{margin:0;font-size:22px;color:#ffe066}.stat{color:#b7f5c8}
+#shot{font-size:34px;text-align:center;padding:6px 16px;min-height:60px}#shot small{display:block;font:600 15px system-ui;color:#b7f5c8}
+#goal{position:relative;width:calc(100% - 32px);max-width:760px;aspect-ratio:2.4/1;border:10px solid #f4f4f4;border-bottom:0;background:repeating-linear-gradient(45deg,#ffffff14 0 8px,transparent 8px 16px),#1a6b3a;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.z{display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer;border:2px dashed #ffffff44;transition:background .15s}.z:hover{background:#ffffff22}
+.z.ok{background:#ffe06688}.z.bad{background:#ff6b6b88}
+.fr{display:inline-flex;flex-direction:column;align-items:center;line-height:1;vertical-align:middle;margin-left:3px}.fr b{border-top:3px solid currentColor;padding-top:2px}
+#ball{position:absolute;left:50%;top:50%;font-size:20px;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
+#glove{position:absolute;font-size:48px;left:50%;top:55%;transform:translate(-50%,-50%);transition:left .25s,top .25s;pointer-events:none;z-index:3}
+#bar{width:calc(100% - 32px);max-width:760px;height:10px;background:#ffffff22;border-radius:6px;margin-top:10px;overflow:hidden}#bar i{display:block;height:100%;background:#ffe066;width:100%}
+#msg{min-height:56px;text-align:center;padding:10px 16px;font-size:20px;max-width:860px}.ok{color:#ffe066}.no{color:#ffb4a2}
+button{font:800 22px system-ui;background:#ffe066;color:#222;border:0;border-radius:14px;padding:12px 30px;cursor:pointer}
+#box{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:9}#box div{background:#14532d;border:3px solid #ffe066;border-radius:20px;padding:26px 32px;text-align:center;max-width:92vw}#box h2{margin:0 0 8px;color:#ffe066;font-size:30px}#box p{font-weight:500}
+</style></head><body>
+<header><h1>🧤 Fraction Keeper</h1><span class="stat" id="lv"></span><span class="stat" id="sv"></span></header>
+<div id="shot"></div>
+<div id="goal"><div class="z" data-i="0"></div><div class="z" data-i="1"></div><div class="z" data-i="2"></div><div class="z" data-i="3"></div><div id="ball">⚽</div><div id="glove">🧤</div></div>
+<div id="bar"><i id="t"></i></div>
+<div id="msg"></div>
+<div id="box"><div><h2 id="bt">Fraction Keeper</h2><p id="bp">The striker shoots. The ball goes to the corner with the answer.<br>Work it out and dive to that corner before the ball arrives.<br>Your save percentage is on the scoreboard.</p><button id="bb">KICK OFF</button></div></div>
+<script>
+const LV=[
+{n:'Add & subtract',T:16,s:[['2/3 + 1/4','11/12',['3/7','9/12','11/24']],['5/6 − 1/4','7/12',['4/2','1/2','7/24']],['1/2 + 1/3','5/6',['2/5','1/6','4/6']],['3/8 + 5/12','19/24',['8/20','19/48','17/24']]]},
+{n:'Mixed numbers',T:18,s:[['2 1/2 + 1 2/3','4 1/6',['3 3/5','4 1/3','3 1/6']],['3 − 1 3/4','1 1/4',['2 3/4','1 3/4','2 1/4']],['3/4 − 2/5','7/20',['1/1','5/20','1/20']]]},
+{n:'Multiply & divide',T:18,s:[['3/4 × 8/9','2/3',['11/13','3/2','27/32']],['2/5 ÷ 4/15','1 1/2',['8/75','2/3','6/20']],['1 1/2 × 2 2/3','4',['2 1/3','3 1/3','2']],['3/4 h × 6 days','4 1/2',['18/24','3/24','6 3/4']],['2/3 ÷ 4/9','1 1/2',['8/27','2/3','6/12']]]},
+{n:'Penalty shoot-out: x = ?',T:20,s:[['x/4 + 3 = 7','16',['10','1','40']],['2x/3 = 10','15',['20/3','5','30']],['x/2 + x/3 = 10','12',['2','60','6']]]}];
+const WHY={'3/7':'that is adding the tops AND the bottoms','4/2':'that is subtracting tops and bottoms separately','2/5':'that is adding the tops AND the bottoms','8/20':'that is adding the tops AND the bottoms','11/13':'that is adding, not multiplying','8/75':'you multiplied — for ÷ flip the second fraction first','8/27':'you multiplied — for ÷ flip the second fraction first','2':'whole × whole and fraction × fraction does not work — make improper fractions first','2 1/3':'whole × whole and fraction × fraction does not work — make improper fractions first'};
+let lv=0,k=0,saves=0,shots=0,timer=null,left=0,busy=true,cur=null;
+const $=id=>document.getElementById(id),Z=[...document.querySelectorAll('.z')],POS=[[25,30],[75,30],[25,75],[75,75]];
+function fr(s){return s.replace(/(\d+)\/(\d+)/g,'<span class="fr">$1<b>$2</b></span>')}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function upd(){$('lv').textContent=`Level ${lv+1}/${LV.length}: ${LV[lv].n}`;$('sv').textContent=`Saves ${saves}/${shots}`+(shots?` = ${Math.round(saves/shots*100)}%`:'')}
+function load(){const q=LV[lv].s[k];cur={q,opts:shuffle([q[1],...q[2]])};Z.forEach((z,i)=>{z.className='z';z.innerHTML=fr(cur.opts[i])});
+$('shot').innerHTML=`<small>Shot ${k+1}/${LV[lv].s.length}</small>${fr(q[0])}`;$('msg').textContent='';const g=$('glove');g.style.left='50%';g.style.top='55%';
+const b=$('ball');b.style.transition='none';b.style.left='50%';b.style.top='50%';b.style.fontSize='20px';busy=false;left=LV[lv].T*10;tick();upd()}
+function tick(){clearInterval(timer);timer=setInterval(()=>{left--;$('t').style.width=(left/(LV[lv].T*10)*100)+'%';$('ball').style.fontSize=(20+(1-left/(LV[lv].T*10))*40)+'px';if(left<=0){clearInterval(timer);resolve(-1)}},100)}
+Z.forEach(z=>z.onclick=()=>{if(!busy)resolve(+z.dataset.i)});
+function resolve(i){busy=true;clearInterval(timer);const q=cur.q,c=cur.opts.indexOf(q[1]);shots++;const b=$('ball'),g=$('glove');
+if(i>=0){g.style.left=POS[i][0]+'%';g.style.top=POS[i][1]+'%'}
+b.style.transition='left .35s,top .35s,font-size .35s';b.style.left=POS[c][0]+'%';b.style.top=POS[c][1]+'%';b.style.fontSize='56px';
+setTimeout(()=>{Z[c].classList.add('ok');if(i===c){saves++;$('msg').innerHTML=`<span class="ok">SAVE! ${fr(q[0])} = ${fr(q[1])}</span>`}
+else{if(i>=0)Z[i].classList.add('bad');const w=i>=0&&WHY[cur.opts[i]]?` (${fr(cur.opts[i])}: ${WHY[cur.opts[i]]})`:'';$('msg').innerHTML=`<span class="no">${i<0?'Too slow — GOAL.':'GOAL.'} ${fr(q[0])} = ${fr(q[1])}${w}</span>`}
+upd();setTimeout(next,i===c?1600:3800)},400)}
+function next(){if(k+1<LV[lv].s.length){k++;load();return}const last=lv+1>=LV.length,p=Math.round(saves/shots*100);
+$('bt').textContent=last?'Full time!':`Level ${lv+1} done`;$('bp').textContent=last?`Final save percentage: ${p}% (${saves} of ${shots}). A pro keeper saves about 70%.`:`Save percentage so far: ${p}%. Next: ${LV[lv+1].n}.`;
+$('bb').textContent=last?'PLAY AGAIN':'NEXT LEVEL';$('bb').onclick=()=>{$('box').style.display='none';if(last){lv=0;saves=0;shots=0}else lv++;k=0;load()};$('box').style.display='flex'}
+$('bb').onclick=()=>{$('box').style.display='none';load()};upd();
+</script></body></html>
