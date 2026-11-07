@@ -6,7 +6,7 @@ header{width:100%;max-width:900px;display:flex;justify-content:space-between;ali
 #radar small{display:block;font:600 14px system-ui;color:#9fc79f;text-shadow:none;margin-bottom:4px}
 #field{position:relative;width:calc(100% - 32px);max-width:900px;height:300px;margin-top:12px;border-radius:14px;overflow:hidden;background:linear-gradient(#7fa7c9,#b9d3e6 55%,#6b7d3a 55%,#55652c)}
 #fog{position:absolute;left:12%;right:0;top:0;bottom:62px;background:repeating-linear-gradient(90deg,#d8dde0cc 0 40px,#c9cfd3cc 40px 80px);transition:opacity .6s}
-#me{position:absolute;left:2%;bottom:60px;font-size:46px;transform:scaleX(-1)}
+#me{position:absolute;left:1%;bottom:58px}
 #enemy{position:absolute;bottom:60px;font-size:44px;opacity:0;transition:opacity .4s;transform:translateX(-50%)}
 #shell{position:absolute;width:12px;height:12px;border-radius:50%;background:#222;display:none;transform:translate(-50%,50%)}
 #boom{position:absolute;font-size:64px;display:none;transform:translate(-50%,30%)}
@@ -23,7 +23,7 @@ button{font:800 22px system-ui;background:#ffd166;color:#222;border:0;border-rad
 </style></head><body>
 <header><h1>🛡 Tank Strike</h1><span class="stat" id="lv"></span><span class="stat">Броня: <span id="hp"></span></span><span class="stat" id="sc"></span></header>
 <div id="radar"><small>РАДАР ПЕРЕХВАТИЛ: враг стоит в точке x, где</small><span id="eq"></span></div>
-<div id="field"><div id="fog"></div><div id="me">🚜</div><div id="enemy">🛡️</div><div id="cross">⌖</div><div id="shell"></div><div id="boom">💥</div><div id="ticks"></div></div>
+<div id="field"><div id="fog"></div><div id="me"><svg width="74" height="44" viewBox="0 0 74 44"><rect x="4" y="28" width="62" height="14" rx="7" fill="#333"/><circle cx="14" cy="35" r="4" fill="#777"/><circle cx="26" cy="35" r="4" fill="#777"/><circle cx="38" cy="35" r="4" fill="#777"/><circle cx="50" cy="35" r="4" fill="#777"/><circle cx="60" cy="35" r="4" fill="#777"/><rect x="8" y="18" width="56" height="12" rx="3" fill="#5b7f2b"/><rect x="22" y="8" width="26" height="12" rx="5" fill="#5b7f2b"/><rect x="46" y="11" width="28" height="5" rx="2" fill="#444"/></svg></div><div id="enemy"><span id="et"><svg width="74" height="44" viewBox="0 0 74 44" style="transform:scaleX(-1)"><rect x="4" y="28" width="62" height="14" rx="7" fill="#333"/><circle cx="14" cy="35" r="4" fill="#777"/><circle cx="26" cy="35" r="4" fill="#777"/><circle cx="38" cy="35" r="4" fill="#777"/><circle cx="50" cy="35" r="4" fill="#777"/><circle cx="60" cy="35" r="4" fill="#777"/><rect x="8" y="18" width="56" height="12" rx="3" fill="#a83232"/><rect x="22" y="8" width="26" height="12" rx="5" fill="#a83232"/><rect x="46" y="11" width="28" height="5" rx="2" fill="#444"/></svg></span></div><div id="cross">⌖</div><div id="shell"></div><div id="boom">💥</div><div id="ticks"></div></div>
 <div id="ctrl"><span>Цель: x = <b id="aimv">?</b></span><button id="fire" disabled>ОГОНЬ!</button></div>
 <div id="msg"></div>
 <div id="box"><div><h2 id="bt">Tank Strike</h2><p id="bp">Враг спрятался в тумане. Радар даёт уравнение: реши его, наведи пушку на x и стреляй.<br>Промах — враг стреляет в ответ (−1 броня). Каждое уравнение = один выстрел.</p><button id="bb">В БОЙ</button></div></div>
@@ -50,8 +50,8 @@ function upd(){$('lv').textContent=`Уровень ${lv+1}/${LV.length}: ${LV[lv
 async function shoot(v){const s=$('shell'),f=$('field'),x0=f.clientWidth*.06,x1=posX(v),y0=90,h=f.clientHeight;s.style.display='block';
 for(let k=0;k<=40;k++){const t=k/40,x=x0+(x1-x0)*t,y=y0+Math.sin(Math.PI*t)*(h*.7)-(y0-60)*t;s.style.left=x+'px';s.style.bottom=y+'px';await sleep(18)}s.style.display='none'}
 $('fire').onclick=async()=>{if(busy||aim===null)return;busy=true;$('fire').disabled=true;const q=LV[lv].e[i];await shoot(aim);const b=$('boom');b.style.left=posX(aim)+'px';b.style.bottom='60px';b.style.display='block';
-if(aim===q[3]){$('fog').style.opacity=0;const en=$('enemy');en.style.left=posX(aim)+'px';en.style.opacity=1;await sleep(250);en.textContent='🔥';const pts=tries===0?20:10;score+=pts;
-$('msg').innerHTML=`<span class="ok">ПОПАДАНИЕ! x = ${q[3]}: левая часть ${q[1](q[3])}, правая ${q[2](q[3])} — равны. +${pts}</span>`;upd();await sleep(1700);en.textContent='🛡️';next()}
+if(aim===q[3]){$('fog').style.opacity=0;const en=$('enemy');en.style.left=posX(aim)+'px';en.style.opacity=1;await sleep(250);en.dataset.h=$('et').innerHTML;$('et').innerHTML='<span style="font-size:54px">🔥</span>';const pts=tries===0?20:10;score+=pts;
+$('msg').innerHTML=`<span class="ok">ПОПАДАНИЕ! x = ${q[3]}: левая часть ${q[1](q[3])}, правая ${q[2](q[3])} — равны. +${pts}</span>`;upd();await sleep(1700);$('et').innerHTML=en.dataset.h;next()}
 else{tries++;hp--;document.querySelector(`.tk[data-v="${aim}"]`).classList.add('miss');const L=q[1](aim),R=q[2](aim);
 let h=`<span class="no">Мимо. Проверка x = ${aim}: левая часть = ${L}, правая = ${R}. Не равны. Враг стреляет: −1 броня.</span>`;
 if(tries>=2)h+=`<br><span class="hint">Подсказка: ${hint(lv)}</span>`;$('msg').innerHTML=h;upd();await sleep(700);b.style.display='none';
