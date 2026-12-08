@@ -1,21 +1,210 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Frog River</title><link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;800&display=swap" rel="stylesheet">
-<style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 20%,#3fd0d8,#1a7fa8);color:#fff;font:800 26px "Exo 2",system-ui,sans-serif;user-select:none;touch-action:manipulation}canvas{position:fixed;inset:0;width:100%;height:100%}#t{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#fff;color:#17324d;border-radius:16px;padding:6px 26px;font-size:clamp(36px,7vw,58px);box-shadow:0 6px 0 #0002;white-space:nowrap}#p{position:fixed;top:clamp(92px,15vh,104px);left:50%;transform:translateX(-50%);display:flex;gap:6px}#p i{width:18px;height:18px;border-radius:50%;background:#ffffff55}#p i.on{background:#ffe066;box-shadow:0 0 8px #ffe066}#tf{position:fixed;top:clamp(118px,19vh,132px);left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(5,clamp(22px,4vw,34px));gap:4px;background:#ffffffcc;padding:5px;border-radius:8px}#tf b{aspect-ratio:1;border-radius:50%;background:#17324d22}#tf b.y{background:#ffb51f}#tf[hidden]{display:none}</style></head><body><canvas id="c"></canvas><div id="t"></div><div id="p"></div><div id="tf"></div>
-<script src="../kit.js?v=1" data-pause></script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frog River</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(30px,5.2vh,54px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop)}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#flies{display:flex;gap:4px}#flies i{width:14px;height:14px;border-radius:50%;border:2px solid var(--paper)}#flies i.on{background:var(--pink);border-color:var(--pink)}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .4s;font:600 15px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;white-space:nowrap}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="pond"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c" aria-label="River with floating lily pads"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblFlies"></span><span id="flies"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="tip"></div>
+</div>
 <script>
-// [число, цель, кувшинки]; ответ = цель − число
-const ORIG=[[7,10,[3,5,2]],[6,10,[1,4,6]],[8,10,[2,3,5]],[3,10,[6,7,4]],[5,10,[5,4,6]],[9,10,[1,2,3]],[2,10,[7,8,6]],[4,10,[6,5,3]],[8,13,[3,5,4]],[9,14,[4,5,6]]].map(([n,t,c])=>({t:n+' + ? = '+t,c,a:t-n,done:n+' + '+(t-n)+' = '+t,ten:t===10?n:null}));let R=ORIG;window.ROUNDS=R;
-const c=document.getElementById('c'),g=c.getContext('2d');let W,H,r=0,hop=null,bad=-1,bt=0,sp=[],fin=0;function sz(){W=c.width=innerWidth*1.5;H=c.height=innerHeight*1.5}addEventListener('resize',sz);sz();
-const RAD=()=>Math.min(W*.135,H*.13);const pad=i=>[W*(.2+.3*i),H*.56];let fx=()=>W*.5,fy=()=>H*.84,F={x:0,y:0},first=1;
-function lily(x,y,rr,n,al){g.save();g.translate(x,y);g.scale(1,.62);g.globalAlpha=al;g.fillStyle='#0a5a6a55';g.beginPath();g.arc(8,14,rr,0,7);g.fill();const gr=g.createRadialGradient(-rr*.3,-rr*.3,4,0,0,rr);gr.addColorStop(0,'#8fe36a');gr.addColorStop(1,'#2f9e44');g.fillStyle=gr;g.beginPath();g.moveTo(0,0);g.arc(0,0,rr,.25,6.05);g.closePath();g.fill();g.restore();g.globalAlpha=al;if(n!=null){g.fillStyle='#fff';g.font='800 '+rr*(String(n).length>2?.62:.9)+'px "Exo 2"';g.textAlign='center';g.textBaseline='middle';g.fillText(n,x,y);}g.globalAlpha=1}
-function frog(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#37b24d';g.beginPath();g.ellipse(0,0,46,36,0,0,7);g.fill();g.fillStyle='#69db7c';g.beginPath();g.ellipse(0,10,30,20,0,0,7);g.fill();for(const d of[-24,24]){g.fillStyle='#37b24d';g.beginPath();g.arc(d,-34,16,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(d,-36,11,0,7);g.fill();g.fillStyle='#111';g.beginPath();g.arc(d,-34,6,0,7);g.fill()}g.strokeStyle='#1b5e20';g.lineWidth=4;g.beginPath();g.arc(0,-8,20,.3,2.84);g.stroke();g.restore()}
-function draw(t){g.clearRect(0,0,W,H);g.strokeStyle='#ffffff22';g.lineWidth=3;for(let i=0;i<7;i++){const y=H*.2+i*H*.12+Math.sin(t/900+i)*8;g.beginPath();g.moveTo(0,y);for(let x=0;x<W;x+=40)g.lineTo(x,y+Math.sin(x/90+t/700+i)*7);g.stroke()}
-if(!fin){g.fillStyle='#ffffff';for(let i=0;i<3;i++){const a=t/800+i*2,xx=W*.5+Math.cos(a)*W*.3,yy=H*.3+Math.sin(a*1.7)*H*.04;g.fillStyle='#ffffffaa';g.beginPath();g.ellipse(xx-9,yy,10,4,.5,0,7);g.ellipse(xx+9,yy,10,4,-.5,0,7);g.fill();g.fillStyle='#ff5a8a';g.fillRect(xx-2,yy-3,4,14)}}const q=R[r];lily(W*.5,H*.86,RAD()*.9,null,1);q.c.forEach((n,i)=>{const[x,y]=pad(i);let al=1,yy=y;if(bad==i){const e=(t-bt)/500;al=Math.max(0,1-e);yy=y+e*30}else if(bad>=0&&0)al=1;lily(x,yy+Math.sin(t/600+i)*5,RAD(),n,al)});
-if(hop){const e=Math.min(1,(t-hop.t)/450),x=hop.a+(hop.b-hop.a)*e,y=hop.c+(hop.d-hop.c)*e-Math.sin(e*Math.PI)*H*.2;frog(x,y,RAD()/70+Math.sin(e*Math.PI)*.3);if(e>=1)hop.done()}else frog(fx(),fy()+H*.02,RAD()/70);
-sp=sp.filter(s=>s.l>0);sp.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.3;s.l-=.018;g.globalAlpha=Math.max(0,s.l);g.fillStyle=s.c;g.beginPath();g.arc(s.x,s.y,7,0,7);g.fill();g.globalAlpha=1});requestAnimationFrame(draw)}
-function show(){const q=R[r];document.getElementById('t').textContent=q.t;document.getElementById('p').innerHTML=R.map((_,i)=>'<i class="'+(i<r?'on':'')+'"></i>').join('');const tf=document.getElementById('tf');tf.hidden=q.ten==null;tf.innerHTML=Array.from({length:10},(_,i)=>'<b class="'+(i<q.ten?'y':'')+'"></b>').join('')}
-function pick(i){if(hop||fin)return;const q=R[r];if(q.c[i]===q.a){MQ.good();const[x,y]=pad(i);hop={t:performance.now(),a:fx(),b:x,c:fy()-20,d:y-20,done(){hop=null;for(let k=0;k<50;k++)sp.push({x,y,vx:(Math.random()-.5)*14,vy:-Math.random()*13,l:1,c:k%2?'#ffe066':'#fff'});document.getElementById('t').textContent=q.done;setTimeout(()=>{r++;if(r<R.length)show();else{fin=1;document.getElementById('t').textContent='★ ★ ★';MQ.win();setTimeout(menu,2200)}},1100);}}}else{MQ.bad();bad=i;bt=performance.now();setTimeout(()=>{bad=-1},650)}}
-c.addEventListener('pointerdown',e=>{const x=e.clientX*1.5,y=e.clientY*1.5;[0,1,2].forEach(i=>{const[a,b]=pad(i);if(Math.hypot(x-a,(y-b)/.62)<RAD()*1.15)pick(i)})});
-// Menu: the lesson's "make 10" pads, or 10 generated problems with 3 lily-pad answers
-function menu(){MQ.menu({title:'🐸 Frog River',intro:'Hop onto the lily pad with the right answer!',original:['orig','⭐ Make 10 (lesson)'],play:'Hop! ▶',onStart:(t,l)=>{R=t==='orig'?ORIG:Array.from({length:10},()=>{const p=MQ.MG.make(t,l,3);return {t:p.q+' = ?',c:p.choices,a:p.a,done:p.q+' = '+p.a,ten:null}});window.ROUNDS=R;r=0;fin=0;show()}})}
-menu();show();requestAnimationFrame(draw);window.__g={pick,get r(){return r},get fin(){return fin}};
-</script></body></html>
+/* Frog River. Река из 4 полос кувшинок, кувшинки плывут. На ближней полосе у каждой кувшинки ответ.
+   Прыгай на кувшинку с верным ответом, пока она в зоне прыжка. 3 переправы по 4 примера = раунд. */
+(function(){
+var T=MQ.t, VW=1280, VH=720, LANES=4, PADS=4, LOOP=1480, REACH=300;
+var LANE_Y=[560,430,300,170], BANK_BOT=650, BANK_TOP=78;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), sign=document.getElementById('sign');
+var sc=1, ox=0, oy=0, dpr=1;
+document.getElementById('lblFlies').textContent=T('Мухи','Flies');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+document.getElementById('tip').textContent=T('Кликни по кувшинке в жёлтой зоне. Клавиши: ← → и пробел','Click a lily pad inside the yellow zone. Keys: ← → and Space');
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2}
+addEventListener('resize',resize);resize();
+
+// ---------- состояние ----------
+var topic='make10', level=0, lanes=[], frog=null, crossing=0, lane=0, prob=null, score=0, busy=false, sel=-1, flies=[], fliesGot=0, correct=0, total=0, firstTry=true, over=true;
+function makeProb(){
+  if(topic==='make10'){var tg=level===0?10:level===1?MQ.Gen.pick([10,10,12,15]):MQ.Gen.pick([13,14,15,16,17,18]),n=MQ.Gen.R(1,tg-1),a=tg-n;
+    var ch=MQ.Gen.shuffle([a].concat([a+1,a-1,a+2,10-a,a+10].filter(function(v,i,s){return v>0&&v!==a&&s.indexOf(v)===i}).slice(0,3)));
+    return {q:n+' + ? = '+tg,ans:String(a),a:a,choices:ch.map(String),explain:n+' + '+a+' = '+tg};}
+  return MQ.make(topic,level);
+}
+function newLanes(){
+  lanes=LANE_Y.map(function(y,i){var dir=i%2?-1:1,sp=(26+level*16+i*5)*dir;
+    return {y:y,speed:sp,off:Math.random()*LOOP,pads:Array.from({length:PADS},function(_,k){return {k:k,label:null,ok:false,sink:0,pulse:0}}),stopped:false};});
+}
+function padX(L,p){var x=(L.off+p.k*LOOP/PADS)%LOOP;return x-100;}
+function setProblem(){
+  prob=makeProb();firstTry=true;var L=lanes[lane];
+  var labels=prob.choices.slice(0,PADS);while(labels.length<PADS)labels.push(labels[0]);
+  L.pads.forEach(function(p,i){p.label=labels[i];p.ok=MQ.Gen.check(prob,labels[i]);p.sink=0;p.pulse=0});
+  sign.classList.add('swap');setTimeout(function(){sign.innerHTML=MQ.fmt(prob.q.indexOf('?')>=0?prob.q:prob.q+' = ?');sign.classList.remove('swap')},120);
+  sel=-1;
+}
+function startRound(t,l){
+  topic=t;level=l;crossing=0;score=0;fliesGot=0;correct=0;total=0;over=false;document.getElementById('score').textContent=0;drawFlies();startCrossing();
+}
+function startCrossing(){
+  newLanes();lane=0;frog={x:VW/2,y:BANK_BOT+18,on:null,hop:null,face:0,splash:0,squash:0};
+  flies=[{x:VW*.25+Math.random()*VW*.5,y:BANK_TOP-30,a:Math.random()*6}];setProblem();
+}
+function drawFlies(){document.getElementById('flies').innerHTML=[0,1,2].map(function(i){return '<i class="'+(i<fliesGot?'on':'')+'"></i>'}).join('')}
+
+// ---------- прыжок ----------
+function reachable(L,p){var x=padX(L,p);return x>40&&x<VW-40&&Math.abs(x-frog.x)<=REACH&&!p.sink}
+function hopTo(i){
+  if(busy||over||MQ.paused)return;var L=lanes[lane],p=L.pads[i];if(!p||p.sink)return;
+  if(!reachable(L,p)){MQ.sfx('tick');frog.squash=1;return;}
+  busy=true;var x0=frog.x,y0=frog.y,t0=performance.now();MQ.sfx('whoosh');
+  frog.on=null;frog.hop={t0:t0,x0:x0,y0:y0,L:L,p:p,dur:420};frog.face=Math.sign(padX(L,p)-x0);
+}
+function land(){
+  var h=frog.hop,L=h.L,p=h.p,px=padX(L,p);frog.hop=null;frog.x=px;frog.y=L.y-14;total++;
+  var sx=(ox+px*sc),sy=(oy+(L.y-40)*sc);
+  if(p.ok){
+    document.getElementById('tip').style.opacity=0;
+    frog.on={L:L,p:p};frog.squash=1;L.stopped=true;p.pulse=1;
+    var r=MQ.good(sx,sy,{points:10});score+=r.points;if(firstTry)correct++;document.getElementById('score').textContent=score;MQ.hitstop(60);
+    lanes.forEach(function(l2){if(l2!==L)l2.stopped=false});
+    setTimeout(function(){
+      lane++;
+      if(lane>=LANES){finishCrossing()}else{setProblem();busy=false}
+    },380);
+  }else{
+    p.sink=0.01;frog.splash=1;firstTry=false;
+    MQ.bad(sx,sy,{answer:prob.ans,explain:prob.explain});
+    setTimeout(function(){ // лягушка выплывает назад
+      var back=lane===0?{x:frog.x,y:BANK_BOT+18}:{x:padX(lanes[lane-1],frog.prev.p),y:lanes[lane-1].y-14};
+      frog.x=back.x;frog.y=back.y;frog.on=lane===0?null:frog.prev;frog.splash=0;frog.squash=1;busy=false;
+    },750);
+  }
+  if(p.ok)frog.prev=frog.on;
+}
+function finishCrossing(){
+  var f=flies[0];frog.hop={t0:performance.now(),x0:frog.x,y0:frog.y,L:null,tx:f.x,ty:BANK_TOP+16,dur:480};frog.on=null;
+}
+function gotFly(){
+  frog.hop=null;frog.y=BANK_TOP+16;fliesGot++;drawFlies();MQ.sfx('combo');MQ.burst(ox+frog.x*sc,oy+frog.y*sc,40);MQ.float(ox+frog.x*sc,oy+(frog.y-40)*sc,T('Ням!','Gulp!'));
+  crossing++;
+  setTimeout(function(){if(crossing>=3){over=true;busy=false;MQ.result({correct:correct,total:LANES*3,score:score,title:T('Переправа окончена','River crossed')})}else{startCrossing();busy=false}},900);
+}
+
+// ---------- ввод ----------
+function toLogical(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+cv.addEventListener('pointerdown',function(e){
+  if(busy||over)return;var m=toLogical(e),L=lanes[lane];if(!L)return;
+  var best=-1,bd=1e9;L.pads.forEach(function(p,i){var d=Math.hypot(padX(L,p)-m.x,(L.y-m.y)*1.6);if(d<bd){bd=d;best=i}});
+  if(bd<95)hopTo(best);
+});
+addEventListener('keydown',function(e){
+  if(over||busy)return;var L=lanes[lane];if(!L)return;
+  var order=L.pads.map(function(p,i){return i}).filter(function(i){return reachable(L,L.pads[i])}).sort(function(a,b){return padX(L,L.pads[a])-padX(L,L.pads[b])});
+  if(!order.length)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){var k=order.indexOf(sel);k=k<0?0:(k+(e.key==='ArrowRight'?1:-1)+order.length)%order.length;sel=order[k];MQ.sfx('tick');e.preventDefault()}
+  if(e.key===' '||e.key==='Enter'||e.key==='ArrowUp'){if(order.indexOf(sel)<0)sel=order[0];hopTo(sel);e.preventDefault()}
+});
+MQ.autoplay=function(){ // для автотеста: прыгнуть на верную кувшинку, когда она в зоне
+  if(busy||over)return;var L=lanes[lane];if(!L)return;var i=L.pads.findIndex(function(p){return p.ok});if(i>=0&&reachable(L,L.pads[i]))hopTo(i);
+};
+
+// ---------- рисование: ризограф, краски через multiply ----------
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6';
+var dots=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.22)';x.beginPath();x.arc(4,4,1.6,0,7);x.fill();return c})(),dotPat=null;
+function txt(s,x,y,size){ // число или дробь столбиком
+  g.fillStyle=INK;g.textAlign='center';g.textBaseline='middle';var m=String(s).match(/^(−?\d+)\/(\d+)$/);
+  if(m){var fs=size*.62;g.font=fs+'px "Dela Gothic One"';g.fillText(m[1],x,y-fs*.55);g.fillText(m[2],x,y+fs*.6);g.fillRect(x-fs*.75,y-2,fs*1.5,4)}
+  else{var fs2=size;g.font=fs2+'px "Dela Gothic One"';var w=g.measureText(s).width;if(w>size*1.7){fs2=size*1.7/w*size;g.font=fs2+'px "Dela Gothic One"'}g.fillText(s,x,y+fs2*.04)}
+}
+function pad(x,y,r,p,active,inReach,t){
+  g.save();g.translate(x,y);var bob=Math.sin(t/500+p.k)*3,sink=p.sink;g.translate(0,bob+sink*40);g.scale(1+p.pulse*.12,(1+p.pulse*.12)*.56);g.globalAlpha=1-sink;
+  g.globalCompositeOperation='multiply';
+  g.fillStyle=YEL;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,.32,6.0);g.closePath();g.fill(); // жёлтая краска на синей воде = зелёная кувшинка
+  g.fillStyle='rgba(0,104,168,.55)';g.beginPath();g.moveTo(0,0);g.arc(5,8,r*.92,.32,6.0);g.closePath();g.fill();
+  g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=3/.56;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,.32,6.0);g.closePath();g.stroke();
+  if(active&&inReach){g.strokeStyle=PINK;g.lineWidth=5/.56;g.setLineDash([10,8]);g.beginPath();g.arc(0,0,r+12,0,6.283);g.stroke();g.setLineDash([])}
+  g.restore();
+  if(active&&p.label!=null&&sink<.5){g.save();g.globalAlpha=1-sink*2;g.fillStyle=PAPER;g.beginPath();g.ellipse(x,y+bob+sink*40,r*.72,r*.42,0,0,7);g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();txt(p.label,x,y+bob+sink*40,44);g.restore()}
+  p.pulse*=.9;if(p.sink>0&&p.sink<1)p.sink=Math.min(1,p.sink+.025);
+}
+function drawFrog(x,y,s,t){
+  g.save();g.translate(x,y);var sq=frog.squash;g.scale(s*(1+sq*.18),s*(1-sq*.2));frog.squash*=.85;
+  g.globalCompositeOperation='multiply';
+  g.fillStyle=YEL;g.beginPath();g.ellipse(0,0,44,34,0,0,7);g.fill();g.fillStyle='rgba(0,104,168,.75)';g.beginPath();g.ellipse(2,4,42,32,0,0,7);g.fill();
+  g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.ellipse(0,0,44,34,0,0,7);g.stroke();
+  for(var d=-1;d<=1;d+=2){g.fillStyle=PAPER;g.beginPath();g.arc(d*22,-30,13,0,7);g.fill();g.stroke();g.fillStyle=INK;g.beginPath();g.arc(d*22+frog.face*3,-30,6,0,7);g.fill()}
+  g.globalCompositeOperation='multiply';g.fillStyle=PINK;g.beginPath();g.arc(-26,6,7,0,7);g.arc(26,6,7,0,7);g.fill();g.globalCompositeOperation='source-over';
+  g.lineWidth=3;g.beginPath();g.arc(0,-2,16,.35,2.8);g.stroke();g.restore();
+}
+var last=0;
+function frame(t){
+  var dt=Math.min(50,t-(last||t))/1000;last=t;
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  // вода: синяя краска полосами + растр
+  g.fillStyle='#CFE0E8';g.fillRect(0,BANK_TOP+20,VW,BANK_BOT-BANK_TOP-40);
+  if(!dotPat)dotPat=g.createPattern(dots,'repeat');g.fillStyle=dotPat;g.fillRect(0,BANK_TOP+20,VW,BANK_BOT-BANK_TOP-40);
+  g.strokeStyle='rgba(0,104,168,.5)';g.lineWidth=3;
+  for(var i=0;i<9;i++){var yy=BANK_TOP+50+i*58;g.beginPath();for(var x=0;x<=VW;x+=32)g.lineTo(x,yy+Math.sin(x/70+t/900+i)*5);g.stroke()}
+  // берега
+  g.fillStyle=PAPER;g.fillRect(0,0,VW,BANK_TOP+20);g.fillRect(0,BANK_BOT-20,VW,VH-BANK_BOT+20);
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(0,BANK_TOP+20);for(x=0;x<=VW;x+=40)g.lineTo(x,BANK_TOP+20+Math.sin(x*.7)*3);g.stroke();
+  g.beginPath();g.moveTo(0,BANK_BOT-20);for(x=0;x<=VW;x+=40)g.lineTo(x,BANK_BOT-20+Math.cos(x*.5)*3);g.stroke();
+  g.strokeStyle='rgba(0,104,168,.7)';for(x=30;x<VW;x+=70){g.beginPath();g.moveTo(x,BANK_BOT+50);g.lineTo(x+6,BANK_BOT+36);g.moveTo(x+10,BANK_BOT+52);g.lineTo(x+12,BANK_BOT+38);g.stroke()}
+  // полосы и зона прыжка
+  if(!over&&!frog.hop&&lanes[lane]&&!busy){var L0=lanes[lane];g.save();g.globalCompositeOperation='multiply';g.fillStyle='rgba(255,232,0,.55)';g.fillRect(Math.max(0,frog.x-REACH),L0.y-62,Math.min(VW,frog.x+REACH)-Math.max(0,frog.x-REACH),124);g.restore()}
+  lanes.forEach(function(L,li){
+    if(!L.stopped&&!MQ.paused)L.off=((L.off+L.speed*dt)%LOOP+LOOP)%LOOP;
+    L.pads.forEach(function(p,pi){var px=padX(L,p);if(px<-120||px>VW+120)return;pad(px,L.y,70,p,li===lane&&!over,li===lane&&reachable(L,p),t);
+      if(li===lane&&pi===sel&&!busy){g.strokeStyle=INK;g.lineWidth=4;g.strokeRect(px-74,L.y-56,148,112)}});
+  });
+  // мухи
+  flies.forEach(function(f){f.a+=dt*3;var fx=f.x+Math.cos(f.a)*30,fy=f.y+Math.sin(f.a*1.7)*10;g.fillStyle=INK;g.beginPath();g.arc(fx,fy,6,0,7);g.fill();g.fillStyle='rgba(0,104,168,.45)';g.beginPath();g.ellipse(fx-7,fy-6,8,4,.6,0,7);g.ellipse(fx+7,fy-6,8,4,-.6,0,7);g.fill()});
+  // лягушка
+  if(frog){
+    if(frog.on){frog.x=padX(frog.on.L,frog.on.p);frog.y=frog.on.L.y-14}
+    if(frog.hop){var h=frog.hop,e=Math.min(1,(t-h.t0)/h.dur),tx=h.L?padX(h.L,h.p):h.tx,ty=h.L?h.L.y-14:h.ty,arc=Math.sin(e*Math.PI)*90;
+      drawFrog(h.x0+(tx-h.x0)*e,h.y0+(ty-h.y0)*e-arc,1+Math.sin(e*Math.PI)*.25,t);if(e>=1){if(h.L)land();else gotFly()}}
+    else if(frog.splash){g.strokeStyle=BLUE;g.lineWidth=4;for(var k=1;k<4;k++){g.beginPath();g.ellipse(frog.x,frog.y+20,k*24*frog.splash,k*9*frog.splash,0,0,7);g.stroke()}frog.splash=Math.min(1.6,frog.splash+.03)}
+    else drawFrog(frog.x,frog.y,1,t);
+  }
+  requestAnimationFrame(frame);
+}
+
+newLanes();frog={x:VW/2,y:BANK_BOT+18,on:null,hop:null,face:0,splash:0,squash:0};
+requestAnimationFrame(frame);
+MQ.menu({
+  title:'Frog River',
+  intro:{ru:'Лягушка переплывает реку по кувшинкам. Прыгай только на кувшинку с верным ответом, пока она проплывает в жёлтой зоне.',en:'Hop across the river on lily pads. Jump only onto the pad with the right answer while it drifts through the yellow zone.'},
+  original:{id:'make10',ru:'Дополни до 10',en:'Make 10',hint:'7 + ? = 10'},
+  play:{ru:'Прыгать',en:'Hop'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="pond"><\/script>')</script>
+</body>
+</html>
