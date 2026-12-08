@@ -11,7 +11,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const $=id=>document.getElementById(id);
 const ROUNDS=[[8,5],[9,4],[7,5],[6,7],[9,6],[18,4],[27,5],[36,7],[45,8],[59,3]];
 const PAINT=[0xd40612,0xffb400,0x0a4dff,0xff5a00,0x12c24a,0xf2f4f8,0x8a12e0,0xff1f8f,0x00b8d9,0x15171c];
-let R=0,busy=true,miss=0,stars=0,sound=!/[?&]mute/.test(location.search),ac,speed=0,boost=0,worldX=0;
+let R=0,busy=true,miss=0,stars=0,sound=MQ.sound()&&!/[?&]mute/.test(location.search),ac,speed=0,boost=0,worldX=0;
 
 // ---------- renderer
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -147,12 +147,12 @@ async function cut(k){
   pallet(Math.floor(a/10));cells.forEach((c,i)=>setCell(i,OFF));
   await driveIn();
   await Promise.all(rest.map((m,i)=>hop(m,slotWorld(i),i*.13).then(()=>{beep(500+i*60,.07);m.visible=false;setCell(i,BLUE)})));
-  const s=miss===0?1:0;stars+=s;$('stars').textContent='★ '+stars;
+  const s=miss===0?1:0;stars+=s;MQ.good();$('stars').textContent='★ '+stars;
   say('Say the answer out loud!');$('next').textContent='SHOW ME';$('next').hidden=false;
   $('next').onclick=()=>{$('eq').innerHTML=`${a} + <i>${b}</i> = <b>${a+b}</b>`;beep(660,.12);beep(880,.2,.05,'triangle',.12);
    say(s?'Perfect cut!':'You did it!');$('next').textContent=R<ROUNDS.length-1?'NEXT CAR':'FINISH';$('next').onclick=()=>{R++;if(R<ROUNDS.length)start();else finish()}};
  }else{
-  miss++;beep(170,.3,.06,'sawtooth');
+  miss++;MQ.bad();beep(170,.3,.06,'sawtooth');
   say(k<need?'Not full yet! Count the empty places.':'Too many! They do not fit.');
   edge.material.color.set(0xff2020);await pause(550);edge.material.color.set(new THREE.Color(0x27e4ff).multiplyScalar(1.6));
   for(let i=ones;i<10;i++)setCell(i,OFF);
@@ -160,13 +160,13 @@ async function cut(k){
   if(miss>1)hint();else say('Try again! Tap a gap.');
   busy=false}}
 function hint(){const ones=ROUNDS[R][0]%10;say(`${ones} and how many make 10? Look at the empty places.`);
- const c=new THREE.Color(0xffffff).multiplyScalar(1.2);tween(1.6,k=>{for(let i=ones;i<10;i++)cells[i].material.color.lerpColors(c,new THREE.Color(OFF),k)})}
+ const c=new THREE.Color(0xffffff).multiplyScalar(1.2);const off=new THREE.Color(OFF);tween(1.6,k=>{for(let i=ones;i<10;i++)cells[i].material.color.lerpColors(c,off,k)})}
 function finish(){clear();$('ov').hidden=false;$('box').innerHTML=`<h1>CHAMPION!</h1><p>★ ${stars} of ${ROUNDS.length} perfect cuts</p><button id="act" type="button">RACE AGAIN</button>`;$('act').onclick=()=>{R=0;stars=0;$('stars').textContent='★ 0';$('ov').hidden=true;start()}}
 
 // ---------- input
 const ray=new THREE.Raycaster(),v=new THREE.Vector2();
 renderer.domElement.addEventListener('pointerdown',e=>{if(busy)return;v.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v,cam);const h=ray.intersectObjects(gaps)[0];if(h)cut(h.object.userData.k)});
-$('snd').textContent=sound?'Sound on':'Sound off';$('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'Sound on':'Sound off'};
+$('snd').textContent=sound?'Sound on':'Sound off';$('snd').onclick=()=>{sound=!sound;MQ.sound(sound);$('snd').textContent=sound?'Sound on':'Sound off'};
 $('act').onclick=()=>{$('ov').hidden=true;$('stars').textContent='★ 0';start()};
 
 // ---------- loop

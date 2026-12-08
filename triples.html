@@ -19,6 +19,7 @@ h1{font-size:22px;margin:0;color:#ffd166}.stat{font-size:16px;color:#a9b4ff}
 <div id="hint">Find 3 cards with the same value: a <span style="color:#7dd3fc">fraction</span>, a <span style="color:#fca5a5">decimal</span> and a <span style="color:#86efac">percentage</span>.</div>
 <div id="grid"></div><div id="combo"></div>
 <div id="box"><div><h2 id="bt"></h2><p id="bp"></p><button id="bb">GO</button></div></div>
+<script src="kit.js?v=1" data-pause></script>
 <script>
 const L1=[['1','2','0.5','50%'],['1','4','0.25','25%'],['3','4','0.75','75%'],['1','10','0.1','10%']];
 const L2=[['1','5','0.2','20%'],['2','5','0.4','40%'],['3','10','0.3','30%'],['7','10','0.7','70%'],['4','5','0.8','80%']];
@@ -35,10 +36,10 @@ function tap(e){if(e.classList.contains('sel')){e.classList.remove('sel');sel=se
 if(sel.some(x=>x.dataset.k===e.dataset.k)){const o=sel.find(x=>x.dataset.k===e.dataset.k);o.classList.remove('sel');sel=sel.filter(x=>x!==o)}
 e.classList.add('sel');sel.push(e);if(sel.length<3)return;
 const ok=sel.every(x=>Math.abs(x.dataset.v-sel[0].dataset.v)<1e-9);const s=sel;sel=[];
-if(ok){streak++;score+=10*streak;s.forEach(x=>{x.classList.remove('sel');x.classList.add('gone')});
+if(ok){streak++;score+=10*streak;MQ.good();s.forEach(x=>{x.classList.remove('sel');x.classList.add('gone')});
 left--;if(streak>1){const c=$('combo');c.textContent=`COMBO x${streak}!`;c.classList.remove('on');void c.offsetWidth;c.classList.add('on')}
 upd();if(left===0)setTimeout(win,600)}
-else{streak=0;miss++;score=Math.max(0,score-3);s.forEach(x=>{x.classList.remove('sel');x.classList.add('bad');setTimeout(()=>x.classList.remove('bad'),400)});upd()}}
+else{MQ.bad();streak=0;miss++;score=Math.max(0,score-3);s.forEach(x=>{x.classList.remove('sel');x.classList.add('bad');setTimeout(()=>x.classList.remove('bad'),400)});upd()}}
 function win(){const st=miss===0?3:miss<=2?2:1;$('bt').textContent='★'.repeat(st)+'☆'.repeat(3-st);
 $('bp').textContent=lv+1<LEVELS.length?`Level ${lv+1} cleared with ${miss} mistake${miss===1?'':'s'}.`:`All levels done! Final score: ${score}`;
 $('bb').textContent=lv+1<LEVELS.length?'NEXT LEVEL':'PLAY AGAIN';$('box').style.display='flex'}

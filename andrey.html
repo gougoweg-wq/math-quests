@@ -1,6 +1,7 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Взлом сейфа</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@700;800;900&display=swap">
 <link rel="stylesheet" href="base.css">
+<script src="kit.js?v=1" data-pause></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>:root{--bg:radial-gradient(ellipse at 50% -10%,#1d2a22,#050806 70%) fixed #050806;--fg:#e8ffe9;--muted:#8fb79a;--panel:#0d1510;--line:#1f3a27;--accent:#35f07a;--accent2:#ffd24a;--on:#04210f;--stage:radial-gradient(ellipse at 50% 120%,#1a2a1f,#030504 70%);--screen:#020503;--key:#121d16;--keysh:#030604;--ok:#35f07a;--bad:#ff4d4d;--hintbg:#14271a;--f:"Inter",system-ui,sans-serif;--fd:"Share Tech Mono",monospace;--fm:"Share Tech Mono",monospace;color-scheme:dark}
 .wrap .stage{height:clamp(240px,44vw,340px);background:radial-gradient(ellipse at 50% 90%,#14231a,#020403 70%)}
@@ -47,14 +48,14 @@
 <script>
 const $=id=>document.getElementById(id);const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
-const VAULTS=[
+let VAULTS=[
  {name:'Сейф 1 · Быстрое умножение',gen(d){if(d===0){const a=R(12,40)*2;return {q:a+' · 5',a:a*5,hint:'·5 = ·10 и пополам'}}if(d===1){let a;do{a=R(12,72)}while(a%10+Math.floor(a/10)>9);return {q:a+' · 11',a:a*11,hint:'Раздвинь цифры и вставь их сумму'}}const t=pick([()=>{const a=R(3,9);return {q:'99 · '+a,a:99*a,hint:'100 · '+a+' − '+a}},()=>{const b=R(2,9)*4;return {q:'25 · '+b,a:25*b,hint:'25 · 4 = 100'}},()=>{const a=R(13,19);return {q:a+' · '+a,a:a*a,hint:a+' · 10 + '+a+' · '+(a-10)}}]);return t()}},
  {name:'Сейф 2 · Уравнения',gen(d){if(d===0){const x=R(5,60),b=R(5,40);return {q:'x + '+b+' = '+(x+b),a:x,hint:'Убери '+b+' с обеих сторон'}}if(d===1){const x=R(2,15),a=R(2,6),b=R(1,20);return {q:a+'x + '+b+' = '+(a*x+b),a:x,hint:'Убери '+b+', потом раздели на '+a}}const x=R(2,12),c=R(1,4),a=c+R(1,4),b=R(1,20);return {q:a+'x + '+b+' = '+c+'x + '+(b+(a-c)*x),a:x,hint:'Иксы влево, числа вправо'}}},
  {name:'Сейф 3 · Ловушки',gen(d){if(d===0){const v=R(5,20),k=R(2,7);return {q:'У Пети '+(v+k)+' яблок, это на '+k+' больше, чем у Васи. Сколько у Васи?',a:v,hint:'У Васи меньше'}}if(d===1){const n=R(4,12);return {q:'Бревно распилили на '+n+' частей. Сколько было распилов?',a:n-1,hint:'2 части — 1 распил'}}const s2=R(10,18),t=R(2,5);return {q:'Лестница: между этажами '+s2+' ступенек. Сколько ступенек с 1-го до '+(t+1)+'-го этажа?',a:t*s2,hint:'С 1-го до '+(t+1)+'-го — '+t+' пролёта'}}}];
-let v=0,step=0,code=[],loot=0,vaultLoot=0,heat=0,task=null,input='',busy=false,mode='door',d=0,lockUntil=0,muted=false,wrongs=0,codeTries=0;const log=[];
+let v=0,step=0,code=[],loot=0,vaultLoot=0,heat=0,task=null,input='',busy=false,mode='door',d=0,lockUntil=0,muted=!MQ.sound(),wrongs=0,codeTries=0;const log=[];
 let ac=null;function audio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}addEventListener('pointerdown',audio);addEventListener('keydown',audio);
 function tone(f,dd,vol=.12,del=0,type='square'){if(!ac||muted)return;const t=ac.currentTime+del;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dd);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dd)}
-const sClick=()=>tone(1400,.03,.06),sOk=()=>{tone(880,.08);tone(1320,.12,.1,.08)},sBad=()=>{tone(160,.3,.12,0,'sawtooth');tone(120,.3,.1,.15,'sawtooth')},sWin=()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.3,.1,i*.1,'triangle'));
+const sClick=()=>tone(1400,.03,.06),sOk=()=>{MQ.good();tone(880,.08);tone(1320,.12,.1,.08)},sBad=()=>{MQ.bad();tone(160,.3,.12,0,'sawtooth');tone(120,.3,.1,.15,'sawtooth')},sWin=()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.3,.1,i*.1,'triangle'));
 const fx=$('fx'),ctx=fx.getContext('2d');let parts=[],on=false;function size(){fx.width=innerWidth*devicePixelRatio;fx.height=innerHeight*devicePixelRatio}
 function burst(x,y,n,C){for(let i=0;i<n;i++){const a=Math.random()*6.28,sp=2+Math.random()*6;parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,l:1,r:3+Math.random()*5,c:C[i%C.length]})}if(!on)loop()}
 function loop(){on=true;const dp=devicePixelRatio;ctx.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>p.l>0);parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2;p.l-=.018;ctx.globalAlpha=Math.max(0,p.l);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x*dp,p.y*dp,p.r*dp,0,7);ctx.fill()});ctx.globalAlpha=1;if(parts.length)requestAnimationFrame(loop);else on=false}
@@ -91,14 +92,17 @@ function report(){const box=$('report');box.replaceChildren();const kinds=[...ne
 const pad=$('pad');['7','8','9','4','5','6','1','2','3','del','0','go'].forEach(k=>{const b=el('button','key'+(k==='go'?' go':''),k==='del'?'⌫':k==='go'?'Ввести':k);b.type='button';b.dataset.k=k;b.onclick=()=>press(k);pad.append(b)});
 addEventListener('keydown',e=>{if(document.querySelector('.overlay'))return;if(mode==='door'&&/^[123]$/.test(e.key)){pickDoor(+e.key-1);return}let k=null;if(/^[0-9]$/.test(e.key))k=e.key;else if(e.key==='Backspace')k='del';else if(e.key==='Enter')k='go';if(k){e.preventDefault();press(k)}});
 $('hintBtn').onclick=()=>{$('hint').hidden=false;$('hintBtn').disabled=true;setHeat(heat+15)};
-$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?'Включить звук':'Выключить звук')};
-addEventListener('resize',size);size();drawLevels();drawCode(-1);
-$('play').onclick=()=>{audio();$('start').remove();startVault(0)};
+$('mute').onclick=()=>{muted=!muted;MQ.sound(!muted);$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?'Включить звук':'Выключить звук')};
+addEventListener('resize',size);size();drawLevels();drawCode(-1);$('mute').textContent=muted?'🔇':'🔊';
+// Меню темы: «как в уроке» — 3 исходных сейфа; иначе 3 сейфа с примерами из MQ.MG. Сложность выбирается дверью у каждой цифры.
+const ORIG=VAULTS,TN={add:'Сложение',sub:'Вычитание',mul:'Умножение',div:'Деление',mix:'Смешанное'};
+$('start').remove();MQ.menu({title:'🔐 Взлом сейфа',intro:'Выбирай дверь (🟢 лёгкая · 🟡 средняя · 🔴 сложная), решай пример — получишь цифру кода. Ошибки поднимают тревогу.',original:['orig','⭐ Как в уроке'],levels:false,play:'На дело ▶',
+ onStart:t=>{VAULTS=t==='orig'?ORIG:[1,2,3].map(n=>({name:'Сейф '+n+' · '+TN[t],gen:d=>{const p=MQ.MG.make(t,d);return {q:p.q,a:p.a,hint:p.hint}}}));audio();startVault(0)}});
 </script>
 <script type="module">
 import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const wrap=document.getElementById('three');let r;try{r=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){}
-if(r){r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.1;wrap.append(r.domElement);
+if(r){r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.1;wrap.append(r.domElement);
 const sc=new THREE.Scene();const pm=new THREE.PMREMGenerator(r);sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture;sc.fog=new THREE.Fog(0x020403,7,16);
 const cam=new THREE.PerspectiveCamera(34,1,.1,50);const CP=new THREE.Vector3(.9,1.25,4.6);cam.position.copy(CP);
 sc.add(new THREE.HemisphereLight(0x9fe8b5,0x050806,.35));

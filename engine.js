@@ -2,11 +2,11 @@
 (function(){
 const C=window.QUEST;const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let lv=0,ti=0,task=null,input='',busy=false,muted=false,score=0,streak=0,wrongs=0,cur=null,lockUntil=0;
-const log=C.levels.map(()=>[]);
+let lv=0,ti=0,task=null,input='',busy=false,muted=!(window.MQ&&MQ.sound()),score=0,streak=0,wrongs=0,cur=null,lockUntil=0;
+const ORIG=C.levels;let log=C.levels.map(()=>[]);
 document.title=C.title;
 document.body.insertAdjacentHTML('afterbegin',`<canvas id="fx"></canvas><div class="wrap">
-<header><div class="logo">${C.icon} ${C.title}</div><div class="hud"><button class="ib" id="mute" type="button" aria-label="Выключить звук">🔊</button><div class="pill" id="scoreP">${C.coin} <span id="score">0</span></div></div></header>
+<header><div class="logo">${C.icon} ${C.title}</div><div class="hud"><button class="ib" id="mute" type="button" aria-label="Звук">🔇</button><div class="pill" id="scoreP">${C.coin} <span id="score">0</span></div></div></header>
 <nav class="levels" id="levels" aria-label="Уровни"></nav>
 <section class="stage" id="stage" aria-hidden="true"></section>
 <section class="card"><div class="prog" id="prog"></div><div class="tag" id="tag"></div><div class="q" id="q"></div><div class="vis" id="vis"></div>
@@ -34,11 +34,11 @@ function draw(){const s=$('screen');s.textContent=input?input.replace('-','−')
 function press(k){if(busy)return;if(performance.now()<lockUntil){const m=$('msg');m.className='msg bad';m.textContent=C.lockMsg||'Подожди…';return}
   if(k==='del')input=input.slice(0,-1);else if(k==='go'){submit();return}else if(k==='neg')input=input.startsWith('-')?input.slice(1):'-'+input;else if(input.replace('-','').length<5)input=(input==='0'?'':input)+k;draw()}
 function submit(){if(!input||input==='-'||busy)return;const v=+input,m=$('msg');
-  if(v===task.a){busy=true;streak++;const gain=1+(C.streakBonus&&streak>=3?1:0);score+=gain;$('score').textContent=score;sOk();m.className='msg ok';
+  if(v===task.a){busy=true;streak++;const gain=1+Math.min(2,Math.floor(streak/3));score+=gain;$('score').textContent=score;sOk();m.className='msg ok';
     m.textContent=(streak>=3&&C.streakBonus?C.streakBonus+' ':'')+C.praise[Math.floor(Math.random()*C.praise.length)];
-    const r=$('screen').getBoundingClientRect();burst(r.left+r.width/2,r.top,30);C.onCorrect&&C.onCorrect($('stage'),score,streak);
+    const r=$('screen').getBoundingClientRect();burst(r.left+r.width/2,r.top,30);window.MQ&&MQ.good(r.left+r.width/2,r.top);if(gain>1)m.textContent+=' +'+gain;C.onCorrect&&C.onCorrect($('stage'),score,streak);
     setTimeout(()=>{busy=false;log[lv].push(cur);report();ti++;if(ti>=C.levels[lv].n)done();else newTask()},900)}
-  else{cur.first=false;wrongs++;streak=0;sBad();m.className='msg bad';m.textContent=C.wrongMsg||'Не то, попробуй ещё';input='';draw();
+  else{cur.first=false;wrongs++;streak=0;sBad();m.className='msg bad';m.textContent=C.wrongMsg||'Не то, попробуй ещё';window.MQ&&MQ.bad();input='';draw();
     const s=$('screen');s.classList.remove('bad');void s.offsetWidth;s.classList.add('bad');
     if(C.lockMs){lockUntil=performance.now()+C.lockMs;C.onLock&&C.onLock($('stage'))}C.onWrong&&C.onWrong($('stage'));if(wrongs>=2)showHint()}}
 function showHint(){cur.hint=true;$('hint').hidden=false;$('hintBtn').disabled=true}
@@ -46,7 +46,7 @@ function done(){sWin();for(let i=0;i<5;i++)setTimeout(()=>burst(innerWidth*(.2+M
   const ov=el('div','overlay');const m=el('div','modal');const f=log[lv].filter(x=>x.first).length;
   m.append(el('div','big',C.winIcon),el('h2',null,C.winTitle),el('p',null,'С первого раза: '+f+' из '+log[lv].length+'. Всего '+C.coin+' '+score+'.'));
   const last=lv===C.levels.length-1;const b=el('button','btn',last?'Сыграть ещё':'Дальше: '+C.levels[lv+1].name);b.type='button';b.onclick=()=>{ov.remove();go(last?lv:lv+1)};m.append(b);
-  if(!last){const b2=el('button','btn sec','Ещё раз');b2.type='button';b2.onclick=()=>{ov.remove();go(lv)};m.append(b2)}ov.append(m);document.body.append(ov);b.focus()}
+  if(!last){const b2=el('button','btn sec','Ещё раз');b2.type='button';b2.onclick=()=>{ov.remove();go(lv)};m.append(b2)}if(window.MQ){const b3=el('button','btn sec','Сменить тему');b3.type='button';b3.onclick=()=>{ov.remove();pickTopic()};m.append(b3)}ov.append(m);document.body.append(ov);b.focus()}
 function go(n){document.querySelectorAll('.overlay').forEach(o=>o.remove());lv=n;ti=0;log[lv]=[];streak=0;C.onLevel&&C.onLevel($('stage'),lv);drawLevels();newTask()}
 function drawLevels(){const nav=$('levels');nav.replaceChildren();C.levels.forEach((L,i)=>{const b=el('button','lv',(i+1)+'. '+L.name);b.type='button';b.setAttribute('aria-current',String(i===lv));b.onclick=()=>go(i);nav.append(b)})}
 function report(){const box=$('report');box.replaceChildren();const all=log.flat();const kinds=[...new Set(all.map(x=>x.kind))];
@@ -56,7 +56,13 @@ function report(){const box=$('report');box.replaceChildren();const all=log.flat
 const pad=$('pad');(C.negative?['7','8','9','4','5','6','1','2','3','neg','0','del','go']:['7','8','9','4','5','6','1','2','3','del','0','go']).forEach(k=>{const b=el('button','key'+(k==='go'?' go':''),k==='del'?'⌫':k==='go'?(C.goLabel||'Ответ'):k==='neg'?'±':k);b.type='button';b.dataset.k=k;b.onclick=()=>press(k);pad.append(b)});
 addEventListener('keydown',e=>{if(document.querySelector('.overlay'))return;let k=null;if(/^[0-9]$/.test(e.key))k=e.key;else if(e.key==='Backspace')k='del';else if(e.key==='Enter')k='go';else if(e.key==='-'&&C.negative)k='neg';if(k){e.preventDefault();press(k)}});
 $('hintBtn').onclick=showHint;
-$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?'Включить звук':'Выключить звук')};
+$('mute').textContent=muted?'🔇':'🔊';$('mute').onclick=()=>{muted=!muted;window.MQ&&MQ.sound(!muted);$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?'Включить звук':'Выключить звук')};
 addEventListener('resize',size);size();drawLevels();C.onLevel&&C.onLevel($('stage'),0);
-$('play').onclick=()=>{audio();$('start').remove();go(0)};
+// Меню «тема + сложность»: «как в уроке» — исходные уровни (сложность = с какого начать), иначе 3 уровня из генератора MQ.MG
+const TN={add:'Сложение',sub:'Вычитание',mul:'Умножение',div:'Деление',mix:'Смешанное'};
+function setTopic(t,d){if(t==='orig'){C.levels=ORIG;log=C.levels.map(()=>[]);return Math.round(d*(ORIG.length-1)/2)}
+  const mk=k=>()=>{const p=MQ.MG.make(t,k);return {q:p.q,a:p.a,hint:p.hint,kind:TN[p.topic]}};
+  C.levels=[{name:'Разминка',n:6,gen:mk(d)},{name:'Серьёзно',n:8,gen:mk(Math.min(2,d+1))},{name:'Босс',n:8,gen:mk(2)}];log=C.levels.map(()=>[]);return 0}
+function pickTopic(){MQ.menu({title:C.icon+' '+C.title,intro:C.intro,original:['orig','⭐ Как в уроке'],play:C.playLabel||'Начать',onStart:(t,d)=>{go(setTopic(t,d))}})}
+if(window.MQ){$('start').remove();pickTopic()}else $('play').onclick=()=>{audio();$('start').remove();go(0)};
 })();

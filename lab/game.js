@@ -87,8 +87,10 @@ const crystals=[];const cM=new THREE.MeshPhysicalMaterial({color:0xbff7ff,emissi
 for(let i=0;i<16;i++){const m=new THREE.Mesh(new THREE.OctahedronGeometry(.28+Math.random()*.34,0),cM);const a=i*2.4,r=.25+(i%5)*.3;m.position.set(Math.cos(a)*r,.72,Math.sin(a)*r);m.rotation.set(i,i*2,i*3);m.scale.setScalar(.001);scene.add(m);crystals.push(m)}
 const sparks=[];for(let i=0;i<60;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.04,6,6),new THREE.MeshBasicMaterial({color:new THREE.Color(0x3dffb0).multiplyScalar(2)}));s.visible=false;scene.add(s);sparks.push({s,v:new THREE.Vector3()})}
 
+// общие цвета, чтобы не создавать объекты каждый кадр
+const HOT=new THREE.Color(0xff5a18),COLD=new THREE.Color(0x331108),WHITE=new THREE.Color(0xffffff),_col=new THREE.Color();
 function show(){const m=mass(),y=yOf(m);liq.scale.y=y-.44;liq.position.y=.44+(y-.44)/2;surf.position.y=y;glowIn.position.y=y-.8;
- const k=Math.min(conc()/30,1),r=ROUNDS[R];const col=new THREE.Color().setHSL(.56-.42*k,.95,.52-.12*k);liqM.color.copy(col);surf.material.color.copy(col).lerp(new THREE.Color(0xffffff),.45);
+ const k=Math.min(conc()/30,1),r=ROUNDS[R];const col=_col.setHSL(.56-.42*k,.95,.52-.12*k);liqM.color.copy(col);surf.material.color.copy(col).lerp(WHITE,.45);
  $('mass').textContent=Math.round(m)}
 function setCrystals(v){crystals.forEach((m,i)=>m.scale.setScalar(.001+v*(.6+(i%4)*.25)))}
 
@@ -107,7 +109,7 @@ function drawTiles(){const box=$('tiles');box.innerHTML='';const used=Object.val
 function place(v){const r=ROUNDS[R],a=answers(r),id=Object.keys(a).find(k=>fill[k]==null);if(!id)return;fill[id]=v;drawEq();drawTiles();
  if(Object.keys(a).every(k=>fill[k]!=null)){const bad=Object.keys(a).filter(k=>fill[k]!==a[k]);
   if(!bad.length){$('form').hidden=true;$('controls').hidden=false;$('pour').textContent=LABEL[r.k];const q=r.k=='h'?`${fmt(a.s)} / (${r.m} − x) = ${fmt(a.t)}`:r.k=='s'?`(${fmt(a.s)} + x) / (${r.m} + x) = ${fmt(a.t)}`:`${fmt(a.s)} / (${r.m} + x) = ${fmt(a.t)}`;$('step').hidden=false;$('step').innerHTML=`<em>${q}</em>Реши в тетради и найди x.<br>${{w:'Долей x г воды',h:'Выпари x г воды',s:'Досыпь x г соли'}[r.k]}: весы покажут <b>${r.m} ${r.k=='h'?'−':'+'} x</b>.`}
-  else{tries++;bad.forEach(k=>fill[k]=null);drawEq();drawTiles();[...$('eq').querySelectorAll('.slot:not(.on)')].forEach(e=>e.classList.add('bad'))}}}
+  else{tries++;MQ.bad();bad.forEach(k=>fill[k]=null);drawEq();drawTiles();[...$('eq').querySelectorAll('.slot:not(.on)')].forEach(e=>e.classList.add('bad'))}}}
 function start(){const r=ROUNDS[R];x=0;done=false;tries=0;burst=0;setCrystals(0);$('res').hidden=true;$('controls').hidden=true;$('form').hidden=false;$('step').hidden=true;
  $('num').textContent=`ПРОБА ${R+1} ИЗ ${ROUNDS.length}`;$('pts').textContent=points+' очк.';
  const T0={w:`В стакане <b>${r.m} г</b> раствора, соли <b>${r.p}%</b>. Сколько воды долить, чтобы стало <b>${r.t}%</b>?`,h:`В стакане <b>${r.m} г</b> раствора, соли <b>${r.p}%</b>. Сколько воды выпарить, чтобы стало <b>${r.t}%</b>?`,s:`В стакане <b>${r.m} г</b> раствора, соли <b>${r.p}%</b>. Сколько соли досыпать, чтобы стало <b>${r.t}%</b>?`,m:`В стакане <b>${r.m} г</b> раствора, соли <b>${r.p}%</b>. Сколько раствора <b>10%</b> влить, чтобы стало <b>${r.t}%</b>?`};
@@ -116,10 +118,10 @@ function test(){if(done)return;const r=ROUNDS[R],cn=conc(),ok=Math.abs(x-r.x)<=T
  const off=Math.max(-1,Math.min(1,(cn-r.t)/(r.t*.5)));$('n').style.left='50%';requestAnimationFrame(()=>$('n').style.left=(50+off*46)+'%');
  $('rt').textContent=ok?'ТОЧНО!':(cn>r.t?'Слишком крепкий':'Слишком слабый');$('rt').style.color=ok?'#3dffb0':'#ff8b6b';
  $('rd').textContent=`Анализ: ${cn.toFixed(1)}%, нужно ${r.t}%.`;
- if(ok){done=true;const p=Math.max(40,100-tries*20-Math.round(Math.abs(x-r.x)*2));points+=p;$('pts').textContent=points+' очк.';burst=1;
+ if(ok){done=true;MQ.good();const p=Math.max(40,100-tries*20-Math.round(Math.abs(x-r.x)*2));points+=p;$('pts').textContent=points+' очк.';burst=1;
   sparks.forEach(o=>{o.s.visible=true;o.s.position.set(Math.random()*2-1,surf.position.y,Math.random()*2-1);o.v.set(Math.random()*6-3,3+Math.random()*7,Math.random()*6-3)});
   $('rd').textContent+=` +${p} очков`;$('rb').textContent=R<ROUNDS.length-1?'Следующая проба':'Итог';$('rb').onclick=()=>{R++;if(R<ROUNDS.length)start();else finish()}}
- else{tries++;const more=r.k=='w'?cn>r.t:cn<r.t;
+ else{tries++;MQ.bad();const more=r.k=='w'?cn>r.t:cn<r.t;
   $('rb').textContent=more?'Продолжить':'Начать заново';$('rb').onclick=()=>{$('res').hidden=true;if(!more){x=0;show()}}}}
 function finish(){const max=ROUNDS.length*100,k=points/max,rank=k>.9?'Профессор':k>.7?'Старший химик':k>.5?'Химик':'Лаборант';$('ov').hidden=false;$('box').innerHTML=`<h1>${rank}</h1><p>${points} очков из ${max}</p><button id="act" type="button">Ещё раз</button>`;$('act').onclick=()=>{R=0;points=0;$('ov').hidden=true;start()}}
 
@@ -134,7 +136,7 @@ renderer.setAnimationLoop(()=>{const raw=Math.min(clock.getDelta(),.2),d=Math.mi
  const top=surf.position.y,flow=on&&(r.k=='w'||r.k=='m'),amp=on?.05:.012;
  stream.visible=flow;if(flow){const h=7.9-top;stream.scale.set(.9+Math.sin(now*40)*.12,h,.9+Math.sin(now*40)*.12);stream.position.set(.4,top+h/2,0);stream.material.color.set(r.k=='m'?0xffc27a:0xbfeaff)}
  grains.forEach(s=>{s.visible=on&&r.k=='s';if(s.visible){s.position.y-=d*7;s.position.x=.4+Math.sin(s.id*3)*.16;if(s.position.y<top)s.position.y=7.9}});
- const heat=on&&r.k=='h';coilM.color.lerp(new THREE.Color(heat?0xff5a18:0x331108),.1);
+ const heat=on&&r.k=='h';coilM.color.lerp(heat?HOT:COLD,.1);
  steam.forEach((s,i)=>{if(heat&&!s.visible&&Math.random()<.08){s.visible=true;s.position.set((i%5-2)*.5,top,(i%3-1)*.5);s.scale.setScalar(.6)}else if(s.visible){s.position.y+=d*2.4;s.scale.addScalar(d*1.6);if(s.position.y>top+6)s.visible=false}});
  bubbles.forEach((q,i)=>{if((on||heat)&&!q.visible){if(Math.random()<.12){q.visible=true;q.position.set(Math.sin(i)*1.3,Math.max(.6,top-2.4*Math.random()),Math.cos(i*2)*1.3)}}else if(q.visible){q.position.y+=d*1.8;if(q.position.y>top)q.visible=false}});
  const p=ringG.attributes.position;for(let i=0;i<p.count;i++){const X=base0[i*3],Y=base0[i*3+1],dist=Math.hypot(X-.4,Y);p.setZ(i,Math.sin(dist*6-now*(on?13:2.4))*amp*Math.max(0,1-dist/5))}p.needsUpdate=true;

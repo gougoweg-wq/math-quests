@@ -27,6 +27,7 @@ button{font:800 22px system-ui;background:#ffd166;color:#222;border:0;border-rad
 <div id="ctrl"><span>Цель: x = <b id="aimv">?</b></span><button id="fire" disabled>ОГОНЬ!</button></div>
 <div id="msg"></div>
 <div id="box"><div><h2 id="bt">Tank Strike</h2><p id="bp">Враг спрятался в тумане. Радар даёт уравнение: реши его, наведи пушку на x и стреляй.<br>Промах — враг стреляет в ответ (−1 броня). Каждое уравнение = один выстрел.</p><button id="bb">В БОЙ</button></div></div>
+<script src="kit.js?v=1" data-pause></script>
 <script>
 const MIN=-5,MAX=12;
 const LV=[
@@ -50,9 +51,9 @@ function upd(){$('lv').textContent=`Уровень ${lv+1}/${LV.length}: ${LV[lv
 async function shoot(v){const s=$('shell'),f=$('field'),x0=f.clientWidth*.06,x1=posX(v),y0=90,h=f.clientHeight;s.style.display='block';
 for(let k=0;k<=40;k++){const t=k/40,x=x0+(x1-x0)*t,y=y0+Math.sin(Math.PI*t)*(h*.7)-(y0-60)*t;s.style.left=x+'px';s.style.bottom=y+'px';await sleep(18)}s.style.display='none'}
 $('fire').onclick=async()=>{if(busy||aim===null)return;busy=true;$('fire').disabled=true;const q=LV[lv].e[i];await shoot(aim);const b=$('boom');b.style.left=posX(aim)+'px';b.style.bottom='60px';b.style.display='block';
-if(aim===q[3]){$('fog').style.opacity=0;const en=$('enemy');en.style.left=posX(aim)+'px';en.style.opacity=1;await sleep(250);en.dataset.h=$('et').innerHTML;$('et').innerHTML='<span style="font-size:54px">🔥</span>';const pts=tries===0?20:10;score+=pts;
+if(aim===q[3]){$('fog').style.opacity=0;const en=$('enemy');en.style.left=posX(aim)+'px';en.style.opacity=1;await sleep(250);en.dataset.h=$('et').innerHTML;$('et').innerHTML='<span style="font-size:54px">🔥</span>';const pts=tries===0?20:10;score+=pts;MQ.good();
 $('msg').innerHTML=`<span class="ok">ПОПАДАНИЕ! x = ${q[3]}: левая часть ${q[1](q[3])}, правая ${q[2](q[3])} — равны. +${pts}</span>`;upd();await sleep(1700);$('et').innerHTML=en.dataset.h;next()}
-else{tries++;hp--;document.querySelector(`.tk[data-v="${aim}"]`).classList.add('miss');const L=q[1](aim),R=q[2](aim);
+else{MQ.bad();tries++;hp--;document.querySelector(`.tk[data-v="${aim}"]`).classList.add('miss');const L=q[1](aim),R=q[2](aim);
 let h=`<span class="no">Мимо. Проверка x = ${aim}: левая часть = ${L}, правая = ${R}. Не равны. Враг стреляет: −1 броня.</span>`;
 if(tries>=2)h+=`<br><span class="hint">Подсказка: ${hint(lv)}</span>`;$('msg').innerHTML=h;upd();await sleep(700);b.style.display='none';
 if(hp<=0){over();return}busy=false;aim=null;$('aimv').textContent='?';$('cross').style.display='none';document.querySelectorAll('.tk').forEach(t=>t.classList.remove('aim'))}};

@@ -22,6 +22,7 @@ header{width:100%;max-width:860px;display:flex;justify-content:space-between;pad
 <div id="ctrl"></div>
 <button id="go">WHISTLE!</button>
 <div id="msg"></div>
+<script src="kit.js?v=1" data-pause></script>
 <script>
 const R=[{n:12,k:4},{n:13,k:5},{n:17,k:3},{n:22,k:2},{n:19,k:4},{n:26,k:5},{n:23,k:5},{n:30,k:4},{n:14,k:3},{n:25,k:6,bus:1},{n:20,k:6,bus:1}];
 const COL=['#ff6b6b','#4dabf7','#ffd43b','#b197fc','#ff922b','#63e6be','#f783ac','#a9e34b','#74c0fc','#ffa8a8','#e599f7'];
@@ -43,8 +44,11 @@ for(let j=T*q.k;j<q.n;j++){const p=ps[j];p.classList.add('bench');p.textContent=
 let ok,txt;
 if(q.bus){const need=T+(B?1:0);ok=a.t===need;txt=`${q.n} ÷ ${q.k} = ${T} r ${B}`+(B?` → ${T} buses are full, ${B} kid${B>1?'s':''} left → we need ${need}!`:` → exactly ${need}`);}
 else{ok=a.t===T&&a.b===B;txt=`${q.n} ÷ ${q.k} = ${T} r ${B}`}
-if(ok){score+=10;$('msg').innerHTML=`<span class="ok">GOAL! ${txt}</span>`}else{$('msg').innerHTML=`<span class="no">Not this time: ${txt}</span>`}
+if(ok){score+=10;MQ.good();$('msg').innerHTML=`<span class="ok">GOAL! ${txt}</span>`}else{MQ.bad();$('msg').innerHTML=`<span class="no">Not this time: ${txt}</span>`}
 $('sc').textContent=`Score ${score}`;$('go').textContent=r+1<R.length?'NEXT PLAY':'FINAL WHISTLE';$('go').onclick=next}
 function next(){if(r+1<R.length){r++;$('go').textContent='WHISTLE!';$('go').onclick=whistle;load()}else{$('task').innerHTML=`Full time! Score <em>${score}</em> / ${R.length*10}`;$('pitch').innerHTML='';$('ctrl').innerHTML='';$('bench').innerHTML='';$('msg').textContent='';$('go').textContent='PLAY AGAIN';$('go').onclick=()=>{r=0;score=0;$('go').textContent='WHISTLE!';$('go').onclick=whistle;load()}}}
-$('go').onclick=whistle;load();
+// Menu: the lesson's 11 plays, or new random plays (division with remainder; some are minibus questions)
+const ORIG=R.slice();function makeR(l){const X=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),out=[];while(out.length<11){const k=l===0?X(2,5):l===1?X(3,7):X(4,9),n=l===0?X(8,20):l===1?X(12,35):X(25,50);if(n<k+1||out.some(o=>o.n===n&&o.k===k))continue;out.push(l>0&&out.length%4===3?{n,k,bus:1}:{n,k})}return out}
+$('go').onclick=whistle;MQ.menu({title:'⚽ Pick the Teams',intro:'Split the players into full teams. Who sits on the bench?',original:['orig','⭐ Lesson plays'],topics:[['div','➗ New plays (division)']],
+  onStart:(t,l)=>{R.length=0;R.push(...(t==='orig'?ORIG:makeR(l)));r=0;score=0;load()}});
 </script></body></html>

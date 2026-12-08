@@ -16,12 +16,12 @@ const ROUNDS=[
  {q:3,spot:3,target:18},{q:3,spot:4,target:20},{q:3,spot:5,target:35},
  {q:4,target:20},{q:4,target:12},{q:4,target:30}];
 
-let R=0,spot=2,balls=1,score=0,left=0,fails=0,phase='load',total=0,shots=0,stars=0,muted=true;
+let R=0,spot=2,balls=1,score=0,left=0,fails=0,phase='load',total=0,shots=0,stars=0,muted=!MQ.sound();
 const mistakes=[];
 
 // ---------- scene
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x060810);scene.fog=new THREE.Fog(0x060810,45,90);
@@ -98,7 +98,7 @@ const sbCanvas=document.createElement('canvas');sbCanvas.width=1024;sbCanvas.hei
 const sb=new THREE.Mesh(new THREE.PlaneGeometry(9,3.7),new THREE.MeshBasicMaterial({map:sbTex}));sb.position.set(0,8.2,-8.7);scene.add(sb);
 function drawBoard(){const g=sbg;g.fillStyle='#02040a';g.fillRect(0,0,1024,420);g.strokeStyle='#ff7a1a';g.lineWidth=10;g.strokeRect(8,8,1008,404);g.textAlign='center';g.textBaseline='middle';g.font='400 58px Anton,Impact,sans-serif';g.fillStyle='#9fb0cf';g.fillText('TARGET',256,88);g.fillText('SCORE',768,88);g.font='400 230px Anton,Impact,sans-serif';g.fillStyle='#ffcf33';g.fillText(ROUNDS[R]?ROUNDS[R].target:0,256,262);g.fillStyle=score>(ROUNDS[R]?.target??0)?'#ff5a5a':'#ff3d2e';g.fillText(score,768,262);sbTex.needsUpdate=true}
 // lights
-const key=new THREE.SpotLight(0xfff1dc,420,60,.8,.55,1.5);key.position.set(0,16,7);key.target.position.set(0,0,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0004;scene.add(key,key.target);
+const key=new THREE.SpotLight(0xfff1dc,420,60,.8,.55,1.5);key.position.set(0,16,7);key.target.position.set(0,0,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0004;scene.add(key,key.target);
 const s2=new THREE.SpotLight(0xdce8ff,170,40,.5,.6,1.5);s2.position.set(0,14,-3);s2.target.position.copy(HOOP);scene.add(s2,s2.target);
 scene.add(new THREE.HemisphereLight(0xaabbe0,0x3a2616,.9));
 {const l=new THREE.SpotLight(0xffe9c8,620,36,1.05,.7,1.4);l.position.set(0,15,1);l.target.position.set(0,2,-7);scene.add(l,l.target)}
@@ -118,7 +118,7 @@ let ac;const tone=(f,d=.12,t=0,type='sine',v=.12)=>{if(muted)return;try{ac=ac||n
 const swish=()=>{tone(900,.22,0,'triangle',.08);tone(1400,.16,.03,'sine',.05);[523,659,784].forEach((f,i)=>tone(f,.12,.1+i*.07))};
 const clank=()=>{tone(210,.18,0,'square',.1);tone(140,.22,.05,'square',.08)};
 const buzzer=()=>tone(110,.7,0,'sawtooth',.14);
-$('mute').onclick=e=>{muted=!muted;e.currentTarget.textContent=muted?'Sound off':'Sound on'};
+$('mute').onclick=e=>{muted=!muted;MQ.sound(!muted);e.currentTarget.textContent=muted?'Sound off':'Sound on'};$('mute').textContent=muted?'Sound off':'Sound on';
 
 // ---------- flow
 const round=()=>ROUNDS[R],toast=(t,c)=>{const e=$('toast');e.textContent=t;e.style.color=c||'#fff';e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,820)};
@@ -153,10 +153,10 @@ function afterShot(made){
  setTimeout(()=>{if(phase==='flight'||phase==='free'){power=0;placeBall()}},made?600:900)}
 function endRound(){phase='result';setTimeout(showResult,950)}
 function showResult(){const r=round(),t=r.target,ok=score===t,box=$('box');$('meter').hidden=true;ball.visible=false;
- if(ok){const st=fails===0?3:fails===1?2:1;stars+=st;blast();
+ if(ok){const st=fails===0?3:fails===1?2:1;stars+=st;blast();MQ.good();
   box.innerHTML=`<h1>Exactly ${t}!</h1><div id="stars">${'★'.repeat(st)}</div><div class="eq">${spot} × ${balls} = ${t}</div><div class="eq g">${t} ÷ ${spot} = ${balls}</div><p>${r.spot==null&&r.balls==null?`${balls} shots from the ${spot} spot.`:'Well played, coach.'}</p><button id="act" type="button">${R+1<ROUNDS.length?'NEXT PLAY':'FINAL WHISTLE'}</button>`;
   $('act').onclick=()=>{R++;R<ROUNDS.length?startRound():finish()}}
- else{fails++;buzzer();mistakes.push(`${t}: ${spot} × ${balls}`);const over=score>t,got=spot*balls;
+ else{fails++;buzzer();MQ.bad();mistakes.push(`${t}: ${spot} × ${balls}`);const over=score>t,got=spot*balls;
   box.innerHTML=`<h1>${over?'Too many!':'Not enough!'}</h1><div class="eq">${spot} × ${balls} = ${got}</div><p>You needed ${t}. Count in ${spot}s: ${[...Array(Math.min(balls,10))].map((_,i)=>(i+1)*spot).join(', ')}</p><button id="act" type="button">PLAN AGAIN</button>`;
   $('act').onclick=replan}
  $('ov').hidden=false}

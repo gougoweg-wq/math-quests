@@ -14,8 +14,9 @@
 <svg id="h" viewBox="0 0 300 330"><defs><linearGradient id="ho" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d59a58"/><stop offset="1" stop-color="#8f5526"/></linearGradient></defs><path d="M270 330 C280 220 250 120 170 60 L158 22 L136 62 L112 56 L54 150 Q78 150 120 150 L150 150 C156 210 130 280 116 330 Z" fill="url(#ho)"/><path id="jaw" d="M52 150 Q40 190 70 200 Q104 204 124 168 L146 150Z" fill="#b97a3e"/><path d="M160 22 C220 40 288 130 298 330 L270 330 C278 210 236 110 150 62 Z" fill="#4a2a14"/><circle cx="112" cy="104" r="11" fill="#222"/><circle cx="116" cy="100" r="4" fill="#fff"/><ellipse cx="70" cy="168" rx="6" ry="4" fill="#3a2010"/></svg>
 <div id="g"><button id="chk" hidden>Показать ответ</button><button id="nx" hidden>Дальше</button></div>
 <div id="ov"><div id="bx"><h1>Конюшня</h1><p>Лошадка голодна! Нажимай на морковки.</p><p>Связка = 10 морковок. Не хватает морковок? Развяжи связку!</p><button id="go">Начать</button></div></div>
+<script src="../kit.js?v=1" data-pause data-pos="tl"></script>
 <script>
-const R=[[63,27],[92,58],[245,18],[362,37],[400,25],[531,46]];let r=0,C,B,O,need,bor=[],$=i=>document.getElementById(i);
+let R=[[63,27],[92,58],[245,18],[362,37],[400,25],[531,46]];let r=0,C,B,O,need,bor=[],$=i=>document.getElementById(i);
 const say=t=>$('say').firstChild.textContent=t;
 const car=(y=0)=>'<g transform="translate(0,'+y+')"><path d="M8 13 Q30 1 60 14 Q30 26 8 13Z" fill="url(#c)" stroke="#c9650d"/><path d="M20 8q3 5 1 10M32 6q3 7 1 14M44 9q2 4 1 9" stroke="#c9650d" fill="none" stroke-width="1.4"/><path d="M8 13 l-8 -7 M8 13 l-9 1 M8 13 l-7 8" stroke="#3f9b3b" stroke-width="3.4" stroke-linecap="round"/></g>';
 const df='<defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb24d"/><stop offset="1" stop-color="#ee7a12"/></linearGradient></defs>';
@@ -28,8 +29,10 @@ function fly(e){const a=e.getBoundingClientRect(),h=$('h').getBoundingClientRect
 function tap(k,e){if(!need)return;if(k=='c'){C--;B+=10;bor=['c','b'];say('Открыли ящик: 1 сотня = 10 десятков!')}else if(k=='b'){if(need>=10){fly(e);B--;need-=10;say('Хрум! Целая связка! Осталось скормить '+need)}else{B--;O+=10;bor=['b','o'];say('Развязали связку: 1 десяток = 10 единиц!')}}else{fly(e);O--;need--;say('Хрум! Осталось скормить '+need)}
 if(!need){say('Лошадка сыта! Скажи вслух: сколько морковок осталось?');$('chk').hidden=false;$('h').classList.add('happy')}draw()}
 function start(){const[a,b]=R[r];C=Math.floor(a/100);B=Math.floor(a/10)%10;O=a%10;need=b;bor=[];$('chk').hidden=true;$('nx').hidden=true;$('h').classList.remove('happy');say('Скорми лошадке '+b+' морковок');$('t').innerHTML=a+' − <i>'+b+'</i>';draw()}
-$('go').onclick=()=>{$('ov').hidden=true;start()};
-$('chk').onclick=()=>{const[a,b]=R[r];$('t').innerHTML=a+' − <i>'+b+'</i> = '+(a-b);say('Правильно! На столе '+(C*100+B*10+O)+' морковок');$('chk').hidden=true;$('nx').hidden=false;$('nx').textContent=r<R.length-1?'Дальше':'Финиш'};
-$('nx').onclick=()=>{r++;if(r<R.length)start();else{r=0;$('ov').hidden=false;$('bx').innerHTML='<h1>Лошадка довольна!</h1><p>Ты вычла все примеры!</p><button onclick="location.reload()">Ещё раз</button>'}};
+const ORIG=R;function makeR(l){const X=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),out=[];while(out.length<6){const a=l===0?X(21,99):l===1?X(101,299):X(201,600),b=l===0?X(5,a%10+19):l===1?X(12,58):X(25,79);if(b>=a||a%10>=b%10&&l>0)continue;out.push([a,b])}return out}
+// Меню вместо стартовой карточки: примеры урока или новые (с переходом через разряд на среднем и сложном)
+$('ov').hidden=true;MQ.menu({title:'🐴 Конюшня',intro:'Лошадка голодна! Нажимай на морковки. Связка = 10 морковок, ящик = 100.',original:['orig','⭐ Как в уроке'],topics:[['sub','➖ Новые примеры']],onStart:(t,l)=>{R=t==='orig'?ORIG:makeR(l);r=0;start()}});
+$('chk').onclick=()=>{MQ.good();const[a,b]=R[r];$('t').innerHTML=a+' − <i>'+b+'</i> = '+(a-b);say('Правильно! На столе '+(C*100+B*10+O)+' морковок');$('chk').hidden=true;$('nx').hidden=false;$('nx').textContent=r<R.length-1?'Дальше':'Финиш'};
+$('nx').onclick=()=>{r++;if(r<R.length)start();else{r=0;$('ov').hidden=false;$('bx').innerHTML='<h1>Лошадка довольна!</h1><p>Ты вычла все примеры!</p><button onclick="location.reload()">Ещё раз</button>';MQ.win()}};
 window.__g={tap:k=>tap(k,document.querySelector('.u')),left:()=>C*100+B*10+O,get need(){return need},get r(){return r}};
 </script></body></html>

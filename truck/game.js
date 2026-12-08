@@ -4,11 +4,11 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const $=id=>document.getElementById(id);
 const ROUNDS=[[8,5],[9,4],[7,5],[6,7],[9,6],[18,4],[27,5],[36,7],[45,8],[59,3]];
-let R=0,busy=true,miss=0,stars=0,sound=!/[?&]mute/.test(location.search),ac;
+let R=0,busy=true,miss=0,stars=0,sound=MQ.sound()&&!/[?&]mute/.test(location.search),ac;
 
 // ---------- scene
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xbfe6ff);scene.fog=new THREE.Fog(0xbfe6ff,34,70);
@@ -17,7 +17,7 @@ function fit(){const a=innerWidth/innerHeight,k=Math.max(1,1.55/a);cam.aspect=a;
 fit();addEventListener('resize',fit);
 new RGBELoader().load('../hoops/assets/gym.hdr',t=>{t.mapping=THREE.EquirectangularReflectionMapping;const p=new THREE.PMREMGenerator(renderer);scene.environment=p.fromEquirectangular(t).texture;scene.environmentIntensity=.7;t.dispose();p.dispose()});
 scene.add(new THREE.HemisphereLight(0xffffff,0x9fc27a,1.1));
-const sun=new THREE.DirectionalLight(0xfff2d8,2.6);sun.position.set(-8,16,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+const sun=new THREE.DirectionalLight(0xfff2d8,2.6);sun.position.set(-8,16,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-20,right:20,top:16,bottom:-16,far:50});sun.shadow.bias=-.0004;scene.add(sun);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,80),new THREE.MeshStandardMaterial({color:0x8fcf6a,roughness:.95}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
@@ -99,12 +99,12 @@ async function cut(k){
   truck=makeTruck();truck.position.x=-24;await roll(truck,1,.9);
   await Promise.all(rest.map((m,i)=>{const w=SLOT(i).add(truck.position);return hop(m,w,i*.14).then(()=>beep(500+i*60,.07))}));
   rest.forEach(m=>truck.attach(m));
-  const s=miss===0?1:0;stars+=s;$('stars').textContent='★ '+stars;
+  const s=miss===0?1:0;stars+=s;MQ.good();$('stars').textContent='★ '+stars;
   say('Say the answer out loud!');$('next').textContent='Show me';$('next').hidden=false;
   $('next').onclick=()=>{$('eq').innerHTML=`${a} + <i>${b}</i> = <b>${a+b}</b>`;beep(660,.12);beep(880,.2,.05,'triangle',.12);
    say(s?'Perfect cut!':'You did it!');$('next').textContent=R<ROUNDS.length-1?'Next truck':'Finish';$('next').onclick=()=>{R++;if(R<ROUNDS.length)start();else finish()}};
  }else{
-  miss++;beep(170,.3,.06,'sawtooth');
+  miss++;MQ.bad();beep(170,.3,.06,'sawtooth');
   say(k<need?'Not full yet! Count the empty places.':'Too many! They do not fit.');
   const f=truck.position.x;await tween(.45,t=>truck.position.x=f+Math.sin(t*Math.PI*6)*.09);truck.position.x=f;
   await Promise.all(take.map((m,i)=>hop(m,new THREE.Vector3(rowX(i,b),.8,5.1),i*.05)));
@@ -116,7 +116,7 @@ function finish(){clear();$('ov').hidden=false;$('box').innerHTML=`<h1>Great dri
 // ---------- input
 const ray=new THREE.Raycaster(),v=new THREE.Vector2();
 renderer.domElement.addEventListener('pointerdown',e=>{if(busy)return;v.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v,cam);const h=ray.intersectObjects(gaps)[0];if(h)cut(h.object.userData.k)});
-$('snd').textContent=sound?'Sound on':'Sound off';$('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'Sound on':'Sound off'};
+$('snd').textContent=sound?'Sound on':'Sound off';$('snd').onclick=()=>{sound=!sound;MQ.sound(sound);$('snd').textContent=sound?'Sound on':'Sound off'};
 $('act').onclick=()=>{$('ov').hidden=true;$('stars').textContent='★ 0';start()};
 
 const clock=new THREE.Clock();

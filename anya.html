@@ -5,6 +5,7 @@
 .planet{position:absolute;font-size:46px;bottom:18px;transition:opacity .4s}.planet.done{filter:drop-shadow(0 0 12px #ffcf5c)}
 .ship{position:absolute;bottom:70px;font-size:52px;transition:left .8s cubic-bezier(.4,1.3,.5,1);transform:rotate(45deg)}</style>
 <link rel="stylesheet" href="base.css"></head><body>
+<script src="kit.js?v=1" data-pause></script>
 <script>
 const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
 window.QUEST={title:'Звёздный курьер',icon:'🚀',coin:'⭐',intro:'Развези посылки по планетам! Каждый верный ответ — ракета летит к следующей планете. 8 галактик, от самых простых примеров до самых сложных.',playLabel:'Полетели!',
@@ -22,4 +23,4 @@ onLevel(st,lv){st.innerHTML='';for(let i=0;i<40;i++){const s=document.createElem
  const pl=['🌍','🪐','🌕','🌑','🌎','🪐','🌕','⭐'];const n=this.levels[lv].n;for(let i=0;i<n;i++){const p=document.createElement('div');p.className='planet';p.textContent=pl[i%pl.length];p.style.left=(8+i*(84/(n-1)))+'%';p.style.transform='translateX(-50%)';st.append(p)}
  const sh=document.createElement('div');sh.className='ship';sh.id='ship';sh.textContent='🚀';sh.style.left='2%';st.append(sh);this._i=0},
 onCorrect(st){const n=this.levels.find((l,i)=>st.querySelectorAll('.planet').length===l.n)?.n||6;const ps=st.querySelectorAll('.planet');const p=ps[this._i];if(p){p.classList.add('done');document.getElementById('ship').style.left='calc('+p.style.left+' - 3%)'}this._i++}};
-</script><script src="engine.js"></script></body></html>
+</script><script src="engine.js?v=2"></script></body></html>

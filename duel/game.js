@@ -149,13 +149,13 @@ function cast() {
   beams.push({ x1: px, y1: py, x2: sx, y2: sy, t: 0, col: ok ? '#ffd76a' : '#9fb4ff' });
   setTimeout(() => {
     if (ok) {
-      shieldBreak = 1; shake = 14; burst(sx, sy, 90, ['#ffd76a', '#fff3c0', '#b79cff']);
+      MQ.good(); shieldBreak = 1; shake = 14; burst(sx, sy, 90, ['#ffd76a', '#fff3c0', '#b79cff']);
       enemyHP--; solved = true;
       [...$('cards').children].forEach(c => c.disabled = true);
       $('cast').hidden = true; $('hint').hidden = true;
       if (round + 1 >= ROUNDS) setTimeout(win, 1300); else $('next').hidden = false;
     } else {
-      burst(sx, sy, 30, ['#9fb4ff', '#ffffff']);
+      MQ.bad(); burst(sx, sy, 30, ['#9fb4ff', '#ffffff']);
       const [ex, ey] = wandTip('e'), [qx, qy] = [W * .2, groundY - 70];
       setTimeout(() => {
         beams.push({ x1: ex, y1: ey, x2: qx, y2: qy, t: 0, col: '#4dff88' });
@@ -185,6 +185,7 @@ function overlay(h1, html, btn, fn) {
   $('ov').hidden = false; $('ob').onclick = () => { $('ov').hidden = true; fn(); };
 }
 function win() {
+  MQ.win();
   const stars = '★'.repeat(lives) + '☆'.repeat(3 - lives);
   overlay('ПОБЕДА!', `<p style="font-size:40px;color:#ffd76a">${stars}</p><p>Тёмный маг повержен. Ты пробил все ${ROUNDS} щитов.</p><p>Главное заклинание: <b>сначала общий знаменатель</b>.</p>`, 'Новая дуэль', reset);
 }

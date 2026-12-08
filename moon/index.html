@@ -46,6 +46,7 @@ html,body{height:100%;background:#05070f;color:#fff;font-family:"Nunito",system-
 #credit{position:fixed;left:12px;bottom:8px;font:700 11px "Nunito";color:#55618a}
 @media (max-width:640px){.boot{min-width:54px;height:50px;font-size:22px}#go{height:50px;font-size:22px;padding:0 20px}}
 </style>
+<script src="../kit.js?v=1" data-pause data-pos="lm"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -101,12 +102,12 @@ let LEVELS, li=0, mi=0, stars=0, boot=null, hops=0, busy=false, tries=0;
 // ---------- three ----------
 const cv=document.getElementById('c');
 const rnd=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-rnd.setPixelRatio(Math.min(devicePixelRatio,2));rnd.shadowMap.enabled=true;rnd.shadowMap.type=THREE.PCFSoftShadowMap;
+rnd.setPixelRatio(Math.min(devicePixelRatio,1.5));rnd.shadowMap.enabled=true;rnd.shadowMap.type=THREE.PCFSoftShadowMap;
 rnd.outputColorSpace=THREE.SRGBColorSpace;rnd.toneMapping=THREE.ACESFilmicToneMapping;rnd.toneMappingExposure=1.05;
 const sc=new THREE.Scene();sc.background=new THREE.Color(0x03050c);sc.fog=new THREE.Fog(0x03050c,26,70);
 const cam=new THREE.PerspectiveCamera(40,1,.1,400);
 sc.add(new THREE.HemisphereLight(0x9fb4ff,0x1a1a22,.55));
-const sun=new THREE.DirectionalLight(0xfff4e0,3.2);sun.position.set(-8,14,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+const sun=new THREE.DirectionalLight(0xfff4e0,3.2);sun.position.set(-8,14,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-14,right:14,top:10,bottom:-6,near:1,far:60});sc.add(sun);sc.add(sun.target);
 const rim=new THREE.DirectionalLight(0x6f8cff,1.2);rim.position.set(6,4,-10);sc.add(rim);
 
@@ -221,10 +222,10 @@ function hop(){if(busy||!robot)return;busy=true;upd();clearHints();say('','');
   one();
   function land(){const pos=k*b;play('Idle');
     setTimeout(()=>{
-      if(pos===m.t){const best=Math.min(...m.boots.filter(x=>m.t%x===0).map(x=>m.t/x));const s=(k===best&&tries===0)?3:(tries===0?2:1);stars+=s;$('stars').textContent='★ '+stars;
+      if(pos===m.t){const best=Math.min(...m.boots.filter(x=>m.t%x===0).map(x=>m.t/x));const s=(k===best&&tries===0)?3:(tries===0?2:1);stars+=s;MQ.good();$('stars').textContent='★ '+stars;
         play('Yes',true);setTimeout(()=>play('Dance'),900);
         say(b+' × '+k+' = '+m.t,'★'.repeat(s)+'  '+(k===best?'Perfect landing!':'You landed! But other boots need fewer hops.'),true)}
-      else{tries++;play('No',true);setTimeout(()=>play('Idle'),1400);
+      else{tries++;MQ.bad();play('No',true);setTimeout(()=>play('Idle'),1400);
         let msg;if(m.t%b!==0)msg=b+'-boots land on '+[1,2,3].map(x=>b*x).join(', ')+'… — '+m.t+' is not one of them. Try other boots!';
         else if(pos<m.t)msg='Robo stopped on '+pos+'. Not far enough — '+(m.t-pos)+' more to go.';
         else msg='Too far! Robo flew past '+m.t+' to '+pos+'.';

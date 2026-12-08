@@ -9,6 +9,7 @@
 .sun{position:absolute;right:20px;top:14px;font-size:44px}</style>
 <link rel="stylesheet" href="base.css">
 <style>.wrap .stage{height:clamp(240px,46vw,340px)}.stage canvas{display:block;width:100%;height:100%}.stage .cnt{position:absolute;right:14px;top:12px;font:800 22px var(--fd);background:#fff;border-radius:999px;padding:4px 14px;box-shadow:0 3px 0 #c9d8e8}</style>
+<script src="kit.js?v=1" data-pause></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
 <script>
 const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -25,11 +26,11 @@ levels:[
 onLevel(st){window.R3D?R3D.reset():(window._pendingReset=true)},
 onCorrect(){window.R3D&&R3D.block()},
 onWrong(){window.R3D&&R3D.no()}};
-</script><script src="engine.js"></script><script>addEventListener("load",()=>{const p=document.createElement("p");p.className="small";p.textContent="3D-робот: Quaternius, Poly Pizza (CC0)";document.querySelector(".wrap").append(p)})</script>
+</script><script src="engine.js?v=2"></script><script>addEventListener("load",()=>{const p=document.createElement("p");p.className="small";p.textContent="3D-робот: Quaternius, Poly Pizza (CC0)";document.querySelector(".wrap").append(p)})</script>
 <script type="module">
 import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const st=document.getElementById('stage');let r;try{r=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){}
-if(r){r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;st.innerHTML='';st.append(r.domElement);const cnt=document.createElement('div');cnt.className='cnt';cnt.textContent='🧱 0';st.append(cnt);
+if(r){r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;st.innerHTML='';st.append(r.domElement);const cnt=document.createElement('div');cnt.className='cnt';cnt.textContent='🧱 0';st.append(cnt);
 const sc=new THREE.Scene();sc.background=new THREE.Color(0xbfe6ff);sc.fog=new THREE.Fog(0xbfe6ff,14,30);
 const cam=new THREE.PerspectiveCamera(38,1,.1,80);
 sc.add(new THREE.HemisphereLight(0xffffff,0x88b070,1.3));const sun=new THREE.DirectionalLight(0xffffff,2.4);sun.position.set(4,8,5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-6,right:6,top:8,bottom:-2});sc.add(sun);
