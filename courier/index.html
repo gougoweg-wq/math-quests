@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Звёздный курьер</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px 18px;font:400 clamp(28px,5vh,50px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop);display:flex;align-items:center;gap:14px}
+#sign.long{font-size:clamp(18px,3.2vh,30px);white-space:normal;max-width:min(720px,70vw);text-align:center}
+#sign svg{width:1.05em;height:1.05em;flex:none}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#track{display:flex;gap:3px}#track i{width:11px;height:11px;border:2px solid var(--paper);border-radius:2px}#track i.on{background:var(--yellow);border-color:var(--yellow)}#track i.miss{background:var(--pink);border-color:var(--pink)}
+#gal{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));font:800 14px/1 var(--body);background:var(--yellow);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);padding:7px 11px;pointer-events:none;transform:rotate(1deg)}
+#gal:empty{display:none}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .4s;font:600 15px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;max-width:46vw}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="courier"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c" aria-label="Space map with numbered planets"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblPar"></span><span id="track"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="gal"></div>
+  <div id="tip"></div>
+</div>
+<script>
+/* Звёздный курьер. Корабль летает по карте, куда кликнешь (или стрелками). На планетах числа:
+   доставь посылку на планету с ответом. Астероиды толкаются, звёздочки дают бонус. 10 посылок = раунд. */
+(function(){
+var T=MQ.t, VW=1280, VH=720, N=10, SPEED=380, TOP=108;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), sign=document.getElementById('sign');
+var sc=1, ox=0, oy=0, dpr=1, bg=null;
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',PAPER2='#E6E1D3',GREEN='#00A95C',RED='#FF665E';
+document.getElementById('lblPar').textContent=T('Посылки','Parcels');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+var tipEl=document.getElementById('tip');
+tipEl.textContent=T('Кликни, куда лететь, или жми стрелки. Влетай в планету с ответом.','Click where to fly, or use arrow keys. Fly into the planet with the answer.');
+var PARCEL='<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="9" width="30" height="25" rx="3" fill="#FFE800" stroke="#1F1D24" stroke-width="3"/><path d="M20 9v25M5 19h30" stroke="#FF48B0" stroke-width="4"/><rect x="5" y="9" width="30" height="25" rx="3" fill="none" stroke="#1F1D24" stroke-width="3"/></svg>';
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2;bg=null}
+addEventListener('resize',resize);resize();
+
+// ---------- урок: 8 галактик сложения и вычитания ----------
+var R=MQ.Gen.R, pick=MQ.Gen.pick, M='−';
+function TN(n){return T(" дес.",n===1?" ten":" tens")}
+var GAL=[
+ {ru:'До 10',en:'Within 10',f:function(){if(Math.random()<.5){var a=R(1,8),b=R(1,10-a);return [a+' + '+b,a+b,a+' + '+b+' = '+(a+b)]}var c=R(3,10),d=R(1,c-1);return [c+' '+M+' '+d,c-d,T('от ','from ')+c+T(' назад на ',' count back ')+d+' → '+(c-d)]}},
+ {ru:'Пары до 10',en:'Pairs to 10',f:function(){var a=R(1,9);return [a+' + ? = 10',10-a,a+' + '+(10-a)+' = 10']}},
+ {ru:'До 20',en:'Within 20',f:function(){var a,b,u;if(Math.random()<.5){a=R(11,17);u=a%10;b=R(1,Math.min(9-u,19-a));return [a+' + '+b,a+b,u+' + '+b+' = '+(u+b)+', 10 + '+(u+b)+' = '+(a+b)]}a=R(12,19);u=a%10;b=R(1,u);return [a+' '+M+' '+b,a-b,u+' '+M+' '+b+' = '+(u-b)+', 10 + '+(u-b)+' = '+(a-b)]}},
+ {ru:'Через 10',en:'Bridging 10',f:function(){var a,b;if(Math.random()<.6){a=R(6,9);b=R(11-a,9);return [a+' + '+b,a+b,a+' + '+(10-a)+' = 10, 10 + '+(b-10+a)+' = '+(a+b)]}a=R(11,17);b=R(a-9,9);if(b<=a-10)b=a-9;return [a+' '+M+' '+b,a-b,a+' '+M+' '+(a-10)+' = 10, 10 '+M+' '+(b-a+10)+' = '+(a-b)]}},
+ {ru:'Десятки',en:'Round tens',f:function(){var k=R(0,2),a,b;if(k===0){a=R(1,8);b=R(1,9-a);return [a*10+' + '+b*10,(a+b)*10,a+TN(a)+' + '+b+TN(b)+' = '+(a+b)+TN(a+b)+' = '+(a+b)*10]}if(k===1){a=R(2,9);b=R(1,a-1);return [a*10+' '+M+' '+b*10,(a-b)*10,a+TN(a)+' '+M+' '+b+TN(b)+' = '+(a-b)+TN(a-b)+' = '+(a-b)*10]}a=R(2,8)*10;b=R(1,9);return [a+' + '+b,a+b,a+' + '+b+' = '+(a+b)]}},
+ {ru:'Двузначные',en:'Two-digit',f:function(){var a,u,b;if(Math.random()<.5){a=R(2,8)*10+R(1,8);u=a%10;b=R(1,9-u);return [a+' + '+b,a+b,u+' + '+b+' = '+(u+b)+T(', десятки не меняются',', tens stay')]}a=R(2,8)*10+R(1,9);u=a%10;b=R(1,u);return [a+' '+M+' '+b,a-b,u+' '+M+' '+b+' = '+(u-b)+T(', десятки не меняются',', tens stay')]}},
+ {ru:'Через десяток',en:'Carry and borrow',f:function(){var t,u,a,b;if(Math.random()<.65){t=R(3,9);u=R(0,7);a=t*10+u;b=R(u+1,9);return [a+' '+M+' '+b,a-b,u?a+' '+M+' '+u+' = '+t*10+', '+t*10+' '+M+' '+(b-u)+' = '+(a-b):t*10+' '+M+' '+b+' = '+(a-b)]}
+   t=R(2,8);u=R(2,9);a=t*10+u;b=R(11-u,9);return [a+' + '+b,a+b,a+' + '+(10-u)+' = '+(t+1)*10+', '+(t+1)*10+' + '+(b-10+u)+' = '+(a+b)]}},
+ {ru:'Минус двузначное',en:'Minus two-digit',f:function(){for(;;){var t=R(4,9),u=R(0,8),a=t*10+u,bt=R(1,t-2),bu=R(1,9),b=bt*10+bu;if(b<a){var m=a-bt*10;return [a+' '+M+' '+b,a-b,a+' '+M+' '+bt*10+' = '+m+', '+m+' '+M+' '+bu+' = '+(a-b)]}}}}
+];
+var PLAN=[[0,0,0,1,1,1,2,2,2,2],[3,3,3,3,4,4,4,5,5,5],[5,5,6,6,6,6,7,7,7,7]];
+function galaxyProb(i){
+  var gi=PLAN[level][i],r=GAL[gi].f(),a=r[1],seen={},ch=[a];seen[a]=1;
+  [a+1,a-1,a+10,a-10,a+2,a-2,a+11,a-9].sort(function(){return Math.random()-.5}).sort(function(x,y){return (Math.abs(x-a)===1||Math.abs(x-a)===10?0:1)-(Math.abs(y-a)===1||Math.abs(y-a)===10?0:1)}).forEach(function(v){if(ch.length<4&&v>=0&&!seen[v]){seen[v]=1;ch.push(v)}});
+  return {q:r[0],a:a,ans:String(a),choices:MQ.Gen.shuffle(ch.map(String)),explain:r[2],gal:gi};
+}
+
+// ---------- состояние ----------
+var topic='galaxy', level=0, idx=0, prob=null, score=0, correct=0, firstTry=true, over=true, busy=false, results=[];
+var ship={x:170,y:420,vx:0,vy:0,a:0,bump:0,cool:0}, tgt={x:170,y:420}, hold=false, keys={l:0,r:0,u:0,d:0};
+var planets=[], rocks=[], gems=[], parcel=null, trail=new Float32Array(48), trailN=0, trailT=0, finishT=0, now=0;
+var COLS=[[YEL,BLUE],[YEL,PINK],[PINK,BLUE],[YEL,YEL],[PINK,PINK],[BLUE,BLUE]];
+// задачи раунда по нарастающей: берём втрое больше, сортируем по «весу» чисел, идём от лёгких к трудным
+function diffKey(p){var m=String(p.q).match(/\d+/g)||[],s=0;for(var i=0;i<m.length;i++)s+=+m[i];return s+Math.abs(p.a||0)}
+function ramp(gen,n,key){key=key||diffKey;var pool=[],seen={};for(var k=0;k<n*8&&pool.length<n*3;k++){var p=gen();if(!p||seen[p.q])continue;seen[p.q]=1;pool.push(p)}
+  while(pool.length<n)pool.push(gen());pool.sort(function(a,b){return key(a)-key(b)});var out=[],st=pool.length/n;for(var i=0;i<n;i++)out.push(pool[Math.min(pool.length-1,Math.floor(i*st+Math.random()*st))]);return out}
+var list=[];
+function makeProb(){if(topic==='galaxy')return galaxyProb(idx);return list[idx];}
+function setSign(){
+  var q=(prob.q.indexOf('?')>=0?prob.q:prob.q.indexOf('=')>=0?prob.q+T(',  x = ?',',  x = ?'):prob.q+' = ?');
+  sign.classList.add('swap');
+  setTimeout(function(){sign.classList.toggle('long',q.length>18);sign.innerHTML=PARCEL+'<span>'+MQ.fmt(q)+'</span>';sign.classList.remove('swap')},120);
+  var gal=document.getElementById('gal');
+  gal.textContent=topic==='galaxy'?T('Галактика ','Galaxy ')+(prob.gal+1)+' · '+T(GAL[prob.gal].ru,GAL[prob.gal].en):MQ.topicLabel(topic);
+}
+function drawTrack(){var h='';for(var i=0;i<N;i++)h+='<i class="'+(i<results.length?(results[i]?'on':'miss'):'')+'"></i>';document.getElementById('track').innerHTML=h}
+function place(){
+  // 4 планеты в случайных местах: не друг на друге, не на корабле, не под кнопками
+  var out=[],labels=prob.choices.slice(0,4);while(labels.length<4)labels.push(labels[0]);
+  for(var k=0;k<4;k++){
+    var r=58+Math.random()*10,best=null;
+    for(var tries=0;tries<300;tries++){
+      var x=140+Math.random()*(VW-280),y=TOP+90+Math.random()*(VH-TOP-170),ok=Math.hypot(x-ship.x,y-ship.y)>260&&!(x<600&&y>VH-170)&&!(x>VW-260&&y>VH-130);
+      for(var j=0;j<out.length&&ok;j++)if(Math.hypot(out[j].x-x,out[j].y-y)<out[j].r+r+80)ok=false;
+      if(ok){best={x:x,y:y};break}
+    }
+    if(!best)best={x:300+k*250,y:k%2?300:560};
+    var c=COLS[(Math.random()*COLS.length)|0];
+    out.push({x:best.x,y:best.y,r:r,label:labels[k],ok:MQ.Gen.check(prob,labels[k]),wrong:false,done:false,born:now+k*90,gone:0,c1:c[0],c2:c[1],ring:Math.random()<.45,tilt:(Math.random()-.5)*.6,spin:Math.random()*6,shake:0});
+  }
+  planets=out;
+}
+function spawnGems(){gems=[];for(var i=0;i<2;i++)gems.push({x:200+Math.random()*(VW-400),y:TOP+60+Math.random()*(VH-TOP-120),a:Math.random()*6,got:0})}
+function spawnRocks(){
+  var n=1+level+Math.floor(idx/4);
+  while(rocks.length<n){var r=24+Math.random()*16,pts=[];for(var i=0;i<9;i++)pts.push(r*(.72+Math.random()*.36));
+    var side=Math.random()<.5;rocks.push({x:side?-50:VW+50,y:TOP+60+Math.random()*(VH-TOP-120),vx:(side?1:-1)*(30+Math.random()*40),vy:(Math.random()-.5)*40,r:r,pts:pts,rot:Math.random()*6,vr:(Math.random()-.5)*1.2})}
+}
+function startRound(t,l){
+  topic=t;level=l;idx=0;score=0;correct=0;results=[];over=false;busy=false;finishT=0;rocks=[];list=t==='galaxy'?[]:ramp(function(){return MQ.make(t,l)},N);
+  ship.x=170;ship.y=420;ship.vx=ship.vy=0;ship.a=0;tgt.x=ship.x;tgt.y=ship.y;trailN=0;
+  document.getElementById('score').textContent=0;tipEl.style.opacity=1;drawTrack();newDelivery();
+}
+function newDelivery(){prob=makeProb();firstTry=true;parcel=null;setSign();place();spawnGems();spawnRocks();busy=false}
+
+// ---------- доставка ----------
+function deliver(p){
+  busy=true;p.done=true;results.push(firstTry);if(firstTry)correct++;drawTrack();tipEl.style.opacity=0;
+  var sx=ox+p.x*sc,sy=oy+(p.y-p.r)*sc,res=MQ.good(sx,sy,{points:10});score+=res.points;document.getElementById('score').textContent=score;
+  MQ.hitstop(60);MQ.sfx('stamp');
+  parcel={x0:ship.x,y0:ship.y,p:p,t0:now};
+  var dx=ship.x-p.x,dy=ship.y-p.y,d=Math.hypot(dx,dy)||1;ship.vx=dx/d*160;ship.vy=dy/d*160;tgt.x=ship.x+dx/d*70;tgt.y=ship.y+dy/d*70;
+  setTimeout(function(){planets.forEach(function(q){if(q!==p)q.gone=now})},350);
+  setTimeout(function(){idx++;if(idx>=N)finish();else newDelivery()},1000);
+}
+function miss(p){
+  p.wrong=true;p.shake=1;firstTry=false;
+  var dx=ship.x-p.x,dy=ship.y-p.y,d=Math.hypot(dx,dy)||1;ship.vx=dx/d*420;ship.vy=dy/d*420;tgt.x=p.x+dx/d*(p.r+110);tgt.y=p.y+dy/d*(p.r+110);
+  MQ.bad(ox+p.x*sc,oy+(p.y-p.r-10)*sc,{answer:prob.ans,explain:prob.explain});
+}
+function finish(){busy=true;finishT=now;sign.innerHTML='';MQ.sfx('whoosh');
+  setTimeout(function(){over=true;MQ.result({correct:correct,total:N,score:score,title:T('Рейс окончен','Route done')})},1300);}
+
+// ---------- ввод ----------
+function toL(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+cv.addEventListener('pointerdown',function(e){if(over)return;var m=toL(e);tgt.x=m.x;tgt.y=m.y;hold=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',function(e){if(!hold||over)return;var m=toL(e);tgt.x=m.x;tgt.y=m.y});
+addEventListener('pointerup',function(){hold=false});addEventListener('pointercancel',function(){hold=false});
+var KEYMAP={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',a:'l',d:'r',w:'u',s:'d',A:'l',D:'r',W:'u',S:'d','ф':'l','в':'r','ц':'u','ы':'d'};
+addEventListener('keydown',function(e){var k=KEYMAP[e.key];if(k){keys[k]=1;e.preventDefault()}});
+addEventListener('keyup',function(e){var k=KEYMAP[e.key];if(k){keys[k]=0;if(!keys.l&&!keys.r&&!keys.u&&!keys.d){tgt.x=ship.x+ship.vx*.18;tgt.y=ship.y+ship.vy*.18}}});
+function segDist(ax,ay,bx,by,px,py){var vx=bx-ax,vy=by-ay,L=vx*vx+vy*vy||1,t=Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/L));return Math.hypot(ax+vx*t-px,ay+vy*t-py)}
+MQ.autoplay=function(){ // для автотеста: вести корабль к верной планете в обход остальных
+  if(over||busy||!prob)return;var P=null,i;for(i=0;i<planets.length;i++)if(planets[i].ok&&!planets[i].done)P=planets[i];if(!P)return;
+  var tx=P.x,ty=P.y;
+  for(i=0;i<planets.length;i++){var q=planets[i];if(q===P||q.wrong)continue;
+    if(segDist(ship.x,ship.y,P.x,P.y,q.x,q.y)<q.r+46){var nx=-(P.y-ship.y),ny=P.x-ship.x,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;var s=((q.x-ship.x)*nx+(q.y-ship.y)*ny)>0?-1:1;tx=q.x+nx*s*(q.r+100);ty=q.y+ny*s*(q.r+100);break}}
+  tgt.x=Math.max(40,Math.min(VW-40,tx));tgt.y=Math.max(TOP+20,Math.min(VH-30,ty));
+};
+
+// ---------- рисование: ризограф ----------
+var dotC=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.26)';x.beginPath();x.arc(4,4,1.5,0,7);x.fill();return c})(),dotP=null;
+function makeBg(){
+  var k=Math.min(2,sc*dpr),c=document.createElement('canvas');c.width=Math.ceil(VW*k);c.height=Math.ceil(VH*k);var b=c.getContext('2d');b.scale(k,k);
+  b.fillStyle=PAPER;b.fillRect(0,0,VW,VH);
+  function dots(col,step,rad){var d=document.createElement('canvas');d.width=d.height=step;var x=d.getContext('2d');x.fillStyle=col;x.beginPath();x.arc(step/2,step/2,rad,0,7);x.fill();return b.createPattern(d,'repeat')}
+  function blob(cx,cy,r,seed,n){b.beginPath();for(var i=0;i<=n;i++){var a=i/n*6.283,rr=r*(1+.18*Math.sin(a*3+seed)+.1*Math.sin(a*5+seed*2));b.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr*.62)}b.closePath()}
+  b.globalCompositeOperation='multiply';
+  b.fillStyle=dots('rgba(0,104,168,.55)',9,2.4);blob(330,520,330,1,60);b.fill();blob(1050,210,280,4,60);b.fill();
+  b.fillStyle=dots('rgba(255,72,176,.5)',9,2.2);blob(760,560,240,2,60);b.fill();blob(180,180,170,3,60);b.fill();
+  // большая планета на краю
+  b.fillStyle='rgba(255,232,0,.75)';b.beginPath();b.arc(1260,800,250,0,7);b.fill();b.fillStyle=dots('rgba(0,104,168,.6)',7,2);b.beginPath();b.arc(1272,812,250,0,7);b.fill();
+  b.globalCompositeOperation='source-over';b.strokeStyle=INK;b.lineWidth=3;b.beginPath();b.arc(1260,800,250,0,7);b.stroke();
+  b.setLineDash([4,10]);b.lineWidth=2;b.strokeStyle='rgba(31,29,36,.35)';b.beginPath();b.ellipse(640,400,560,250,-.08,0,7);b.stroke();b.beginPath();b.ellipse(640,400,380,170,.12,0,7);b.stroke();b.setLineDash([]);
+  // звёзды: кресты чёрной и жёлтой краской
+  for(var i=0;i<90;i++){var x=Math.random()*VW,y=Math.random()*VH,s=2+Math.random()*5;b.strokeStyle=i%3?INK:PINK;b.lineWidth=i%3?1.6:2.4;b.globalAlpha=.55+Math.random()*.4;b.beginPath();b.moveTo(x-s,y);b.lineTo(x+s,y);b.moveTo(x,y-s);b.lineTo(x,y+s);b.stroke()}
+  b.globalAlpha=1;bg=c;
+}
+function txt(s,x,y,size,col){
+  g.fillStyle=col||INK;g.textAlign='center';g.textBaseline='middle';var m=String(s).match(/^(−?\d+)\/(\d+)$/);
+  if(m){var fs=size*.6;g.font=fs+'px "Dela Gothic One"';g.fillText(m[1],x,y-fs*.58);g.fillText(m[2],x,y+fs*.62);g.fillRect(x-fs*.8,y-2,fs*1.6,4)}
+  else{var fs2=size;g.font=fs2+'px "Dela Gothic One"';var w=g.measureText(s).width;if(w>size*1.75){fs2=size*1.75/w*size;g.font=fs2+'px "Dela Gothic One"'}g.fillText(s,x,y+fs2*.04)}
+}
+function drawPlanet(p,t){
+  var age=(t-p.born)/380;if(age<0)return;var s=age>=1?1:1+2.70158*Math.pow(age-1,3)+1.70158*Math.pow(age-1,2);
+  if(p.gone){var gk=(t-p.gone)/300;if(gk>=1)return;s*=1-gk}
+  var jx=p.shake?Math.sin(t/25)*8*p.shake:0;p.shake*=.93;if(p.shake<.02)p.shake=0;
+  g.save();g.translate(p.x+jx,p.y+Math.sin(t/900+p.spin)*4);g.scale(s,s);if(p.wrong)g.globalAlpha=.42;var r=p.r;
+  if(p.ring){g.save();g.rotate(p.tilt);g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.ellipse(0,0,r*1.55,r*.42,0,Math.PI,6.283);g.stroke();g.restore()}
+  g.globalCompositeOperation='multiply';
+  g.fillStyle=p.c1;g.beginPath();g.arc(0,0,r,0,7);g.fill();
+  g.fillStyle=p.c2===p.c1?'rgba(31,29,36,.12)':p.c2;g.globalAlpha*=p.c2===p.c1?1:.55;g.beginPath();g.arc(5,6,r*.96,0,7);g.fill();g.globalAlpha=p.wrong?.42:1;
+  if(!dotP)dotP=g.createPattern(dotC,'repeat');g.fillStyle=dotP;g.beginPath();g.arc(r*.25,r*.3,r*.78,0,7);g.fill();
+  g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.arc(0,0,r,0,7);g.stroke();
+  g.lineWidth=2;g.beginPath();g.arc(-r*.55,-r*.5,r*.13,0,7);g.stroke();g.beginPath();g.arc(r*.6,r*.42,r*.09,0,7);g.stroke();
+  if(p.ring){g.save();g.rotate(p.tilt);g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.ellipse(0,0,r*1.55,r*.42,0,0,Math.PI);g.stroke();g.globalCompositeOperation='multiply';g.strokeStyle='rgba(255,72,176,.8)';g.lineWidth=5;g.beginPath();g.ellipse(2,3,r*1.48,r*.38,0,.15,Math.PI-.15);g.stroke();g.restore()}
+  // табличка с числом
+  g.fillStyle=PAPER;g.beginPath();g.ellipse(0,0,r*.74,r*.56,0,0,7);g.fill();g.strokeStyle=INK;g.lineWidth=2.5;g.stroke();
+  txt(p.label,0,0,40);
+  if(p.wrong){g.globalAlpha=1;g.strokeStyle=RED;g.lineWidth=7;g.beginPath();g.moveTo(-r*.6,-r*.6);g.lineTo(r*.6,r*.6);g.moveTo(r*.6,-r*.6);g.lineTo(-r*.6,r*.6);g.stroke()}
+  if(p.done){g.save();g.rotate(-.25);g.strokeStyle=GREEN;g.lineWidth=5;g.beginPath();g.arc(0,0,r*.98,0,7);g.stroke();g.fillStyle=GREEN;g.font='18px "Dela Gothic One"';g.fillText(T('ДОСТАВЛЕНО','DELIVERED'),0,-r*1.18);g.restore()}
+  g.restore();
+}
+function drawParcel(x,y,s,rot){g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);g.fillStyle=YEL;g.strokeStyle=INK;g.lineWidth=3;g.fillRect(-13,-11,26,22);g.strokeStyle=PINK;g.lineWidth=4;g.beginPath();g.moveTo(0,-11);g.lineTo(0,11);g.moveTo(-13,0);g.lineTo(13,0);g.stroke();g.strokeStyle=INK;g.lineWidth=3;g.strokeRect(-13,-11,26,22);g.restore()}
+function drawShip(t,moving){
+  g.save();g.translate(ship.x,ship.y);g.rotate(ship.a);var b=ship.bump;g.scale(1+b*.2,1-b*.2);ship.bump*=.86;
+  if(moving){var fl=14+Math.sin(t/40)*6;g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.beginPath();g.moveTo(-30,-10);g.lineTo(-30-fl*2.2,0);g.lineTo(-30,10);g.fill();g.fillStyle='rgba(255,72,176,.8)';g.beginPath();g.moveTo(-30,-6);g.lineTo(-30-fl*1.3,0);g.lineTo(-30,6);g.fill();g.globalCompositeOperation='source-over'}
+  g.strokeStyle=INK;g.lineWidth=3;
+  g.globalCompositeOperation='multiply';g.fillStyle=BLUE;g.beginPath();g.moveTo(-18,-14);g.lineTo(-34,-30);g.lineTo(-30,-10);g.closePath();g.moveTo(-18,14);g.lineTo(-34,30);g.lineTo(-30,10);g.closePath();g.fill();g.globalCompositeOperation='source-over';
+  g.beginPath();g.moveTo(-18,-14);g.lineTo(-34,-30);g.lineTo(-30,-10);g.closePath();g.moveTo(-18,14);g.lineTo(-34,30);g.lineTo(-30,10);g.closePath();g.stroke();
+  g.fillStyle=PAPER;g.beginPath();g.moveTo(40,0);g.bezierCurveTo(26,-20,-6,-20,-32,-15);g.lineTo(-32,15);g.bezierCurveTo(-6,20,26,20,40,0);g.fill();
+  g.globalCompositeOperation='multiply';g.fillStyle=PINK;g.beginPath();g.moveTo(40,0);g.bezierCurveTo(32,-12,24,-16,16,-17);g.lineTo(16,17);g.bezierCurveTo(24,16,32,12,40,0);g.fill();g.fillRect(-32,-15,10,30);g.globalCompositeOperation='source-over';
+  g.beginPath();g.moveTo(40,0);g.bezierCurveTo(26,-20,-6,-20,-32,-15);g.lineTo(-32,15);g.bezierCurveTo(-6,20,26,20,40,0);g.stroke();
+  g.fillStyle=YEL;g.beginPath();g.arc(4,0,8,0,7);g.fill();g.stroke();
+  g.restore();
+  if(!parcel&&!over&&!finishT)drawParcel(ship.x-Math.cos(ship.a)*8,ship.y-Math.sin(ship.a)*8-30,.75,Math.sin(t/300)*.15);
+}
+function drawRock(r){g.save();g.translate(r.x,r.y);g.rotate(r.rot);g.beginPath();for(var i=0;i<r.pts.length;i++){var a=i/r.pts.length*6.283;g.lineTo(Math.cos(a)*r.pts[i],Math.sin(a)*r.pts[i])}g.closePath();
+  g.fillStyle=PAPER2;g.fill();if(!dotP)dotP=g.createPattern(dotC,'repeat');g.fillStyle=dotP;g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();g.lineWidth=2;g.beginPath();g.arc(r.r*.2,-r.r*.15,r.r*.2,0,7);g.stroke();g.restore()}
+function drawGem(e,t){if(e.got>=1)return;var s=1+e.got*1.5;g.save();g.translate(e.x,e.y+Math.sin(t/300+e.a)*5);g.rotate(t/900+e.a);g.scale(s,s);g.globalAlpha=1-e.got;
+  g.beginPath();for(var i=0;i<10;i++){var rr=i%2?7:16,a=i/10*6.283-Math.PI/2;g.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}g.closePath();g.fillStyle=YEL;g.fill();g.strokeStyle=INK;g.lineWidth=2.5;g.stroke();g.restore();if(e.got>0)e.got+=.06}
+
+// ---------- кадр ----------
+var last=0;
+function frame(t){
+  var dt=Math.min(90,t-(last||t))/1000;last=t;now=t;
+  if(!bg)makeBg();
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);g.drawImage(bg,0,0,VW,VH);
+  // движение корабля
+  var kx=keys.r-keys.l,ky=keys.d-keys.u;
+  if(kx||ky){var kl=Math.hypot(kx,ky);tgt.x=ship.x+kx/kl*170;tgt.y=ship.y+ky/kl*170}
+  if(finishT){tgt.x=VW+200;tgt.y=ship.y-40}
+  var dx=tgt.x-ship.x,dy=tgt.y-ship.y,d=Math.hypot(dx,dy),sp=SPEED*Math.min(1,d/150),dvx=d>3?dx/d*sp:0,dvy=d>3?dy/d*sp:0,k=Math.min(1,dt*4.5);
+  ship.vx+=(dvx-ship.vx)*k;ship.vy+=(dvy-ship.vy)*k;ship.x+=ship.vx*dt;ship.y+=ship.vy*dt;
+  if(!finishT){if(ship.x<34){ship.x=34;ship.vx=Math.abs(ship.vx)}if(ship.x>VW-34){ship.x=VW-34;ship.vx=-Math.abs(ship.vx)}if(ship.y<TOP){ship.y=TOP;ship.vy=Math.abs(ship.vy)}if(ship.y>VH-30){ship.y=VH-30;ship.vy=-Math.abs(ship.vy)}}
+  var spd=Math.hypot(ship.vx,ship.vy);
+  if(spd>25){var ta=Math.atan2(ship.vy,ship.vx),da=((ta-ship.a+Math.PI*3)%(Math.PI*2))-Math.PI;ship.a+=da*Math.min(1,dt*8)}
+  // след: кольцевой буфер точек
+  trailT+=dt;if(trailT>.03&&spd>40){trailT=0;var j=(trailN%24)*2;trail[j]=ship.x-Math.cos(ship.a)*34;trail[j+1]=ship.y-Math.sin(ship.a)*34;trailN++}
+  g.globalCompositeOperation='multiply';g.fillStyle=PINK;
+  for(var i=0;i<Math.min(trailN,24);i++){var n=(trailN-1-i)%24*2,rr=7*(1-i/24);if(rr<=0)continue;g.globalAlpha=.7*(1-i/24);g.beginPath();g.arc(trail[n],trail[n+1],rr,0,7);g.fill()}
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  // камни
+  for(i=0;i<rocks.length;i++){var r=rocks[i];r.x+=r.vx*dt;r.y+=r.vy*dt;r.rot+=r.vr*dt;if(r.x<-70)r.x=VW+60;if(r.x>VW+70)r.x=-60;if(r.y<TOP-20||r.y>VH+10)r.vy=-r.vy;
+    if(!over&&!finishT&&t>ship.cool&&Math.hypot(r.x-ship.x,r.y-ship.y)<r.r+22){var ex=ship.x-r.x,ey=ship.y-r.y,el=Math.hypot(ex,ey)||1;ship.vx=ex/el*360;ship.vy=ey/el*360;tgt.x=ship.x+ex/el*90;tgt.y=ship.y+ey/el*90;r.vx=-r.vx;ship.bump=1;ship.cool=t+900;
+      MQ.shake(5);MQ.sfx('thud');var lose=Math.min(score,5);if(lose){score-=lose;document.getElementById('score').textContent=score;MQ.float(ox+ship.x*sc,oy+(ship.y-40)*sc,'−'+lose,true)}}
+    drawRock(r)}
+  // звёздочки
+  for(i=0;i<gems.length;i++){var e=gems[i];if(!e.got&&!over&&Math.hypot(e.x-ship.x,e.y-ship.y)<38){e.got=.01;score+=5;document.getElementById('score').textContent=score;MQ.sfx('pop');MQ.float(ox+e.x*sc,oy+(e.y-20)*sc,'+5');MQ.burst(ox+e.x*sc,oy+e.y*sc,10)}drawGem(e,t)}
+  // планеты и столкновения
+  for(i=0;i<planets.length;i++){var p=planets[i];drawPlanet(p,t);
+    if(!busy&&!over&&!p.wrong&&!p.done&&!p.gone&&t-p.born>420&&Math.hypot(p.x-ship.x,p.y-ship.y)<p.r+16){ship.bump=1;if(p.ok)deliver(p);else miss(p)}}
+  // посылка летит на планету
+  if(parcel){var pk=Math.min(1,(t-parcel.t0)/420),px=parcel.x0+(parcel.p.x-parcel.x0)*pk,py=parcel.y0+(parcel.p.y-parcel.p.r*.2-parcel.y0)*pk-Math.sin(pk*Math.PI)*70;drawParcel(px,py,1+.3*Math.sin(pk*Math.PI),pk*6)}
+  // цель
+  if(!over&&!finishT&&(hold||d>40)&&!(kx||ky)){g.strokeStyle=PINK;g.lineWidth=3;g.setLineDash([6,6]);g.beginPath();g.arc(tgt.x,tgt.y,14+Math.sin(t/150)*3,0,7);g.stroke();g.setLineDash([])}
+  drawShip(t,spd>40);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+MQ.menu({
+  title:{ru:'Звёздный курьер',en:'Star Courier'},
+  intro:{ru:'Ты космический курьер. Сверху посылка с примером, на планетах числа. Лети к планете с ответом, облетай астероиды и собирай звёздочки.',en:'You fly a space courier. The parcel shows a sum, the planets show numbers. Fly to the planet with the answer, dodge asteroids and grab stars.'},
+  original:{id:'galaxy',ru:'8 галактик',en:'8 galaxies',hint:'8 + 5 · 53 − 7 · 64 − 28'},
+  play:{ru:'Взлёт',en:'Launch'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="courier"><\/script>')</script>
+</body>
+</html>

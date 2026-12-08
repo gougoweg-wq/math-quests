@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cookie Bakery</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:6px 22px 8px;font:400 clamp(26px,4.6vh,46px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop);text-align:center}
+#sign small{display:block;font:800 clamp(13px,2.1vh,17px)/1.2 var(--body);text-shadow:none;color:var(--muted);margin-top:3px}
+#sign.long{font-size:clamp(18px,3.1vh,28px);white-space:normal;max-width:min(640px,56vw)}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#track{display:flex;gap:3px}#track i{width:11px;height:11px;border:2px solid var(--paper);border-radius:50%}#track i.on{background:var(--yellow);border-color:var(--yellow)}#track i.miss{background:var(--pink);border-color:var(--pink)}
+#tip{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .4s;font:600 15px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;max-width:30vw}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="cookies"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c" aria-label="Dough sheet with a cookie cutter grid"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblOrd"></span><span id="track"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="tip"></div>
+</div>
+<script>
+/* Cookie Bakery. На листе теста вырезаешь прямоугольник «ряды × печенья в ряду». Пока тянешь,
+   видно только размеры, итог считается после разреза рядами (6, 12, 18...). Заказ: ровно столько печенья.
+   Урок: «4 ряда по 6» (умножение) и «24 печенья по 6 в ряду: сколько рядов?» (деление). 10 заказов. */
+(function(){
+var T=MQ.t, VW=1280, VH=720, N=10, COLS=15, ROWS=10, CELL=44, GX=126, GY=194;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), sign=document.getElementById('sign'), tipEl=document.getElementById('tip');
+var sc=1, ox=0, oy=0, dpr=1;
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',PAPER2='#E6E1D3',GREEN='#00A95C',RED='#FF665E',DOUGH='#EFE0B8';
+document.getElementById('lblOrd').textContent=T('Заказы','Orders');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+var TIP=T('Тяни от угла листа: сколько рядов и сколько в ряду. Отпусти, чтобы вырезать. Стрелки и Enter тоже работают.','Drag from the corner: rows down, cookies across. Let go to cut. Arrow keys and Enter work too.');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2}
+addEventListener('resize',resize);resize();
+
+var R=MQ.Gen.R, pick=MQ.Gen.pick;
+function rowsWord(n){if(MQ.L==='en')return n===1?'row':'rows';var m=n%10,h=n%100;return m===1&&h!==11?'ряд':m>=2&&m<=4&&(h<12||h>14)?'ряда':'рядов'}
+function fits(n){for(var r=1;r<=ROWS;r++)if(n%r===0&&n/r<=COLS)return true;return false}
+function bestPair(n){var best=null;for(var r=1;r<=ROWS;r++)if(n%r===0&&n/r<=COLS){var c=n/r;if(!best||Math.abs(r-c)<Math.abs(best[0]-best[1]))best=[r,c]}return best}
+// ---------- заказы ----------
+// задачи раунда по нарастающей: берём втрое больше, сортируем по «весу» чисел, идём от лёгких к трудным
+function diffKey(p){var m=String(p.q).match(/\d+/g)||[],s=0;for(var i=0;i<m.length;i++)s+=+m[i];return s+Math.abs(p.a||0)}
+function ramp(gen,n,key){key=key||diffKey;var pool=[],seen={};for(var k=0;k<n*8&&pool.length<n*3;k++){var p=gen();if(!p||seen[p.q])continue;seen[p.q]=1;pool.push(p)}
+  while(pool.length<n)pool.push(gen());pool.sort(function(a,b){return key(a)-key(b)});var out=[],st=pool.length/n;for(var i=0;i<n;i++)out.push(pool[Math.min(pool.length-1,Math.floor(i*st+Math.random()*st))]);return out}
+var list=[];
+function one(i){
+  if(topic==='rows'){
+    var c=level===0?pick([2,5,10]):level===1?R(2,10):R(11,15),r=level===2?R(2,5):level===0?R(2,6):R(2,9),n=r*c;
+    if(i%2===0)return {kind:'mul',r:r,c:c,n:n,ans:String(n),q:r+' × '+c,sub:r+' '+rowsWord(r)+T(' по ',' of ')+c,explain:r+' × '+c+' = '+n};
+    return {kind:'div',r:r,c:c,n:n,ans:String(r),q:n+' ÷ '+c,sub:T('по '+c+' в ряду. Сколько рядов?','rows of '+c+'. How many rows?'),explain:r+' × '+c+' = '+n+T(', значит ',', so ')+n+' ÷ '+c+' = '+r};
+  }
+  for(var k=0;k<60;k++){var p=MQ.make(topic,level,{int:true,min:2,max:[60,100,150][level]});if(fits(p.a))break}
+  if(!fits(p.a)){var bp=[R(2,6),R(2,9)];p={q:bp[0]+' × '+bp[1],a:bp[0]*bp[1],ans:String(bp[0]*bp[1]),explain:bp[0]+' × '+bp[1]+' = '+bp[0]*bp[1]}}
+  return {kind:'gen',n:p.a,ans:p.ans,q:(p.q.indexOf('?')>=0?p.q:p.q.indexOf('=')>=0?p.q+T(',  x = ?',',  x = ?'):p.q+' = ?'),sub:T('Вырежи ровно столько печенья','Cut exactly that many cookies'),explain:p.explain};
+}
+
+function buildList(){var raw=ramp(function(){return one(0)},N,function(p){return p.n});if(topic==='rows')raw=raw.map(function(p,i){return i%2?{kind:'div',r:p.r,c:p.c,n:p.n,ans:String(p.r),q:p.n+' ÷ '+p.c,sub:T('по '+p.c+' в ряду. Сколько рядов?','rows of '+p.c+'. How many rows?'),explain:p.r+' × '+p.c+' = '+p.n+T(', значит ',', so ')+p.n+' ÷ '+p.c+' = '+p.r}:p});return raw}
+function makeProb(i){return list[i]}
+// ---------- состояние ----------
+var topic='rows', level=0, idx=0, prob=null, score=0, correct=0, firstTry=true, over=true, busy=false, results=[];
+var selR=0, selC=0, drag=false, cut=null, customer={mood:0,shake:0,col:0,eat:0,enter:0}, now=0;
+function lockC(){return prob&&prob.kind==='div'?prob.c:0}
+function setSign(){sign.classList.add('swap');setTimeout(function(){sign.classList.toggle('long',prob.q.length>18);sign.innerHTML=MQ.fmt(prob.q);sign.classList.remove('swap')},120)}
+function drawTrack(){var h='';for(var i=0;i<N;i++)h+='<i class="'+(i<results.length?(results[i]?'on':'miss'):'')+'"></i>';document.getElementById('track').innerHTML=h}
+function newOrder(){prob=makeProb(idx);firstTry=true;cut=null;selR=0;selC=lockC();busy=false;customer.mood=0;customer.col=(idx*3+1)%4;customer.enter=now;setSign()}
+function startRound(t,l){topic=t;level=l;idx=0;score=0;correct=0;results=[];over=false;list=buildList();document.getElementById('score').textContent=0;tipEl.textContent=TIP;tipEl.style.opacity=1;drawTrack();newOrder()}
+
+// ---------- разрез ----------
+function doCut(){
+  if(busy||over||!prob||MQ.paused||selR<1||selC<1)return;
+  busy=true;drag=false;tipEl.style.opacity=0;cut={r:selR,c:selC,t0:now,step:Math.max(110,Math.min(260,1400/selR))};MQ.sfx('stamp');
+  var total=selR*selC,ok=total===prob.n;
+  setTimeout(function(){
+    var sx=ox+(GX+cut.c*CELL)*sc,sy=oy+(GY+cut.r*CELL/2)*sc;
+    if(ok){
+      results.push(firstTry);if(firstTry)correct++;drawTrack();customer.mood=1;customer.eat=1;
+      var res=MQ.good(sx,sy,{points:10});score+=res.points;MQ.hitstop(60);
+      if(prob.kind==='mul'&&firstTry&&!((cut.r===prob.r&&cut.c===prob.c)||(cut.r===prob.c&&cut.c===prob.r))){score+=5;setTimeout(function(){MQ.float(sx,sy-60,T('Другой способ! +5','Another way! +5'))},300)}
+      document.getElementById('score').textContent=score;cut.baked=now;
+      setTimeout(function(){idx++;if(idx>=N)finish();else newOrder()},1300);
+    }else{
+      firstTry=false;customer.shake=1;customer.mood=-1;var bp=prob.kind==='gen'?bestPair(prob.n):[prob.r,prob.c];
+      MQ.bad(sx,sy,{answer:prob.ans,explain:cut.r+' × '+cut.c+' = '+total+'. '+(prob.kind==='div'?prob.explain:T('Нужно ','Need ')+prob.n+T(', например ',', e.g. ')+bp[0]+' × '+bp[1])});
+      cut.crumble=now;setTimeout(function(){cut=null;busy=false;selR=0;selC=lockC();customer.mood=0},1200);
+    }
+  },cut.r*cut.step+250);
+}
+function finish(){over=true;sign.innerHTML='';setTimeout(function(){MQ.result({correct:correct,total:N,score:score,title:T('Пекарня закрыта','Bakery closed')})},400)}
+
+// ---------- ввод ----------
+function cellAt(e){var x=(e.clientX-ox)/sc,y=(e.clientY-oy)/sc;return {c:Math.max(1,Math.min(COLS,Math.ceil((x-GX)/CELL))),r:Math.max(1,Math.min(ROWS,Math.ceil((y-GY)/CELL))),inside:x>GX-30&&x<GX+COLS*CELL+30&&y>GY-30&&y<GY+ROWS*CELL+30}}
+function setSel(p){selR=p.r;selC=lockC()||p.c}
+cv.addEventListener('pointerdown',function(e){if(busy||over)return;var p=cellAt(e);if(!p.inside)return;drag=true;setSel(p);MQ.sfx('tick');try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',function(e){if(busy||over)return;var p=cellAt(e);if(drag){var r0=selR,c0=selC;setSel(p);if(r0!==selR||c0!==selC)MQ.sfx('tick')}});
+cv.addEventListener('pointerup',function(){if(drag){drag=false;doCut()}});
+addEventListener('keydown',function(e){if(over||busy)return;var k=e.key;
+  if(k==='ArrowDown'){selR=Math.min(ROWS,selR+1);if(!selC)selC=lockC()||1}else if(k==='ArrowUp'){selR=Math.max(1,selR-1)}
+  else if(k==='ArrowRight'&&!lockC()){selC=Math.min(COLS,selC+1);if(!selR)selR=1}else if(k==='ArrowLeft'&&!lockC()){selC=Math.max(1,selC-1)}
+  else if(k==='Enter'||k===' '){doCut()}else return;
+  MQ.sfx('tick');e.preventDefault()});
+MQ.autoplay=function(){if(over||busy||!prob)return;var p=prob.kind==='gen'?bestPair(prob.n):[prob.r,prob.c];selR=p[0];selC=p[1];doCut()};
+
+// ---------- рисование ----------
+var dotC=(function(){var c=document.createElement('canvas');c.width=c.height=7;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.22)';x.beginPath();x.arc(3.5,3.5,1.4,0,7);x.fill();return c})(),dotP=null;
+function cookie(x,y,s,baked,seed){g.save();g.translate(x,y);g.scale(s,s);
+  g.fillStyle=YEL;g.beginPath();g.arc(0,0,18,0,7);g.fill();g.globalCompositeOperation='multiply';g.fillStyle=baked?'rgba(255,72,176,.75)':'rgba(255,72,176,.35)';g.beginPath();g.arc(2,3,17,0,7);g.fill();g.globalCompositeOperation='source-over';
+  g.strokeStyle=INK;g.lineWidth=2.5;g.beginPath();g.arc(0,0,18,0,7);g.stroke();g.fillStyle=INK;
+  for(var k=0;k<4;k++){var a=seed+k*1.9,rr=5+(k*7+seed*3)%8;g.beginPath();g.arc(Math.cos(a)*rr,Math.sin(a)*rr,2.6,0,7);g.fill()}g.restore()}
+var CCOL=[[BLUE,YEL],[PINK,BLUE],[YEL,PINK],[BLUE,PINK]];
+function drawCustomer(t){
+  var c=customer,col=CCOL[c.col],k=Math.min(1,(t-c.enter)/500),x=1085+(1-k)*260+(c.shake?Math.sin(t/30)*8*c.shake:0),y=470+Math.sin(t/500)*3-(c.mood>0?Math.abs(Math.sin(t/120))*12:0);c.shake*=.94;if(c.shake<.02)c.shake=0;
+  g.save();g.translate(x,y);g.strokeStyle=INK;g.lineWidth=3;
+  g.beginPath();g.moveTo(-90,160);g.quadraticCurveTo(-90,10,0,10);g.quadraticCurveTo(90,10,90,160);g.closePath();g.globalCompositeOperation='multiply';g.fillStyle=col[0];g.fill();g.globalCompositeOperation='source-over';if(!dotP)dotP=g.createPattern(dotC,'repeat');g.fillStyle=dotP;g.fill();g.stroke();
+  g.fillStyle=PAPER;g.beginPath();g.arc(0,-50,62,0,7);g.fill();g.stroke();
+  g.globalCompositeOperation='multiply';g.fillStyle=col[1];g.beginPath();g.moveTo(-70,-78);g.quadraticCurveTo(0,-150,70,-78);g.closePath();g.fill();g.fillStyle=PINK;g.beginPath();g.arc(-34,-30,11,0,7);g.arc(34,-30,11,0,7);g.fill();g.globalCompositeOperation='source-over';
+  g.beginPath();g.moveTo(-70,-78);g.quadraticCurveTo(0,-150,70,-78);g.closePath();g.stroke();
+  g.fillStyle=INK;g.beginPath();g.arc(-22,-56,6,0,7);g.arc(22,-56,6,0,7);g.fill();
+  g.lineWidth=4;g.beginPath();if(c.mood>0)g.arc(0,-32,18,.2,Math.PI-.2);else if(c.mood<0)g.arc(0,-14,14,Math.PI+.4,-.4);else{g.moveTo(-12,-24);g.lineTo(12,-24)}g.stroke();
+  // табличка заказа в руках
+  g.rotate(-.05);g.font='800 17px "Golos Text"';var ws=prob.sub.split(' '),lines=[],ln='';for(var i=0;i<ws.length;i++){var tst=ln?ln+' '+ws[i]:ws[i];if(g.measureText(tst).width>196&&ln){lines.push(ln);ln=ws[i]}else ln=tst}lines.push(ln);
+  var hh=34+lines.length*22;g.fillStyle=PAPER;g.lineWidth=3;g.fillRect(-115,30,230,hh);g.strokeRect(-115,30,230,hh);g.fillStyle=INK;g.textAlign='center';g.textBaseline='middle';
+  g.font='800 13px "Golos Text"';g.fillStyle=PINK;g.fillText(T('ЗАКАЗ ','ORDER ')+'#'+(Math.min(idx,N-1)+1),0,46);g.fillStyle=INK;g.font='800 17px "Golos Text"';for(i=0;i<lines.length;i++)g.fillText(lines[i],0,70+i*22);g.restore();
+}
+var last=0;
+function frame(t){
+  last=t;now=t;
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);if(!dotP)dotP=g.createPattern(dotC,'repeat');
+  // стол и плитка
+  g.strokeStyle='rgba(0,104,168,.18)';g.lineWidth=2;for(var x=0;x<VW;x+=80){g.beginPath();g.moveTo(x,0);g.lineTo(x,640);g.stroke()}for(var y=0;y<640;y+=80){g.beginPath();g.moveTo(0,y);g.lineTo(VW,y);g.stroke()}
+  g.globalCompositeOperation='multiply';g.fillStyle='rgba(0,104,168,.35)';g.fillRect(0,640,VW,80);g.fillStyle=dotP;g.fillRect(0,640,VW,80);g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(0,640);g.lineTo(VW,640);g.stroke();
+  if(prob)drawCustomer(t);
+  // противень и лист теста
+  var W=COLS*CELL,H=ROWS*CELL;
+  g.fillStyle=PAPER2;g.fillRect(GX-22,GY-22,W+44,H+44);g.strokeStyle=INK;g.lineWidth=3;g.strokeRect(GX-22,GY-22,W+44,H+44);
+  g.fillStyle=DOUGH;g.beginPath();g.rect(GX,GY,W,H);g.fill();g.fillStyle=dotP;g.fill();g.lineWidth=2;g.stroke();
+  g.strokeStyle='rgba(31,29,36,.18)';g.lineWidth=1.5;g.setLineDash([3,5]);for(var i=1;i<COLS;i++){g.beginPath();g.moveTo(GX+i*CELL,GY);g.lineTo(GX+i*CELL,GY+H);g.stroke()}for(i=1;i<ROWS;i++){g.beginPath();g.moveTo(GX,GY+i*CELL);g.lineTo(GX+W,GY+i*CELL);g.stroke()}g.setLineDash([]);
+  // линейки
+  var R0=cut?cut.r:selR,C0=cut?cut.c:selC;
+  g.textAlign='center';g.textBaseline='middle';g.font='15px "Dela Gothic One"';
+  for(i=1;i<=COLS;i++){g.fillStyle=i<=C0?INK:'rgba(31,29,36,.35)';g.fillText(String(i),GX+(i-.5)*CELL,GY-36)}
+  for(i=1;i<=ROWS;i++){g.fillStyle=i<=R0?INK:'rgba(31,29,36,.35)';g.fillText(String(i),GX-40,GY+(i-.5)*CELL)}
+  var lk=lockC();if(lk&&!cut){g.globalCompositeOperation='multiply';g.fillStyle='rgba(0,104,168,.12)';g.fillRect(GX,GY,lk*CELL,H);g.globalCompositeOperation='source-over';g.strokeStyle=BLUE;g.lineWidth=3;g.setLineDash([8,6]);g.strokeRect(GX,GY,lk*CELL,H);g.setLineDash([])}
+  // выбор
+  if(!cut&&selR&&selC&&!over){g.globalCompositeOperation='multiply';g.fillStyle='rgba(255,232,0,.6)';g.fillRect(GX,GY,selC*CELL,selR*CELL);g.globalCompositeOperation='source-over';
+    g.strokeStyle=PINK;g.lineWidth=5;g.setLineDash([12,8]);g.lineDashOffset=-t/40;g.strokeRect(GX,GY,selC*CELL,selR*CELL);g.setLineDash([]);
+    for(var rr=0;rr<selR;rr++)for(var cc=0;cc<selC;cc++){g.strokeStyle='rgba(31,29,36,.35)';g.lineWidth=2;g.beginPath();g.arc(GX+(cc+.5)*CELL,GY+(rr+.5)*CELL,17,0,7);g.stroke()}
+    var tx=GX+selC*CELL,ty=GY+selR*CELL;g.save();g.translate(Math.min(tx+8,GX+W-30),ty+8);g.rotate(-.05);var s=selR+' × '+selC;g.font='24px "Dela Gothic One"';var w=g.measureText(s).width+24;
+    g.fillStyle=YEL;g.strokeStyle=INK;g.lineWidth=3;g.fillRect(0,0,w,40);g.strokeRect(0,0,w,40);g.fillStyle=INK;g.textAlign='left';g.fillText(s,12,21);g.restore()}
+  // вырезанное печенье: появляется рядами, справа счёт 6, 12, 18...
+  if(cut){var fade=cut.crumble?Math.max(0,1-(t-cut.crumble)/900):1;g.globalAlpha=fade;
+    for(rr=0;rr<cut.r;rr++){var rt=(t-cut.t0)/cut.step-rr;if(rt<0)break;
+      for(cc=0;cc<cut.c;cc++){var k=Math.min(1,rt*2.5-cc*.05);if(k<=0)continue;var pk=k>=1?1:1+2.7*Math.pow(k-1,3)+1.7*Math.pow(k-1,2);cookie(GX+(cc+.5)*CELL,GY+(rr+.5)*CELL+(cut.crumble?(t-cut.crumble)*.05*(1+cc%3):0),pk*.98,!!cut.baked,rr*5+cc)}
+      g.fillStyle=INK;g.font='20px "Dela Gothic One"';g.textAlign='left';g.fillStyle=PAPER;var lbl=String((rr+1)*cut.c),lw=g.measureText(lbl).width+14,lx=GX+cut.c*CELL+10;
+      if(lx+lw>GX+W+40)lx=GX+W+26;g.fillRect(lx,GY+(rr+.5)*CELL-15,lw,30);g.strokeStyle=INK;g.lineWidth=2;g.strokeRect(lx,GY+(rr+.5)*CELL-15,lw,30);g.fillStyle=rr===cut.r-1?PINK:INK;g.fillText(lbl,lx+7,GY+(rr+.5)*CELL+1)}
+    g.globalAlpha=1}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+tipEl.textContent=TIP;
+MQ.menu({
+  title:{ru:'Пекарня печенья',en:'Cookie Bakery'},
+  intro:{ru:'Вырезай печенье из теста прямоугольником: сколько рядов и сколько в ряду. Пока тянешь, видно только размеры, а сумму печенья надо знать самому.',en:'Cut cookies from the dough as a rectangle: how many rows and how many in each row. While you drag you only see the size, so you need to know the total yourself.'},
+  original:{id:'rows',ru:'Ряды печенья',en:'Cookie rows',hint:{ru:'4 ряда по 6 · 24 ÷ 6',en:'4 rows of 6 · 24 ÷ 6'}},
+  play:{ru:'Печь',en:'Bake'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="cookies"><\/script>')</script>
+</body>
+</html>

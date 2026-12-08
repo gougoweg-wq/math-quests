@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Конфетная фабрика</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;pointer-events:none}
+#stage .mq-btn{position:absolute;pointer-events:auto;min-height:54px;padding:0;width:96px;font:400 24px/1 var(--display)}
+#stage .mq-btn.minus{background:var(--paper);color:var(--ink)}
+#feed{width:250px!important;min-height:66px!important;font-size:26px!important}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(28px,5vh,50px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop)}
+#sign.long{font-size:clamp(18px,3.2vh,30px);white-space:normal;max-width:min(680px,60vw);text-align:center}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#track{display:flex;gap:3px}#track i{width:11px;height:11px;border:2px solid var(--paper);border-radius:50%}#track i.on{background:var(--yellow);border-color:var(--yellow)}#track i.miss{background:var(--pink);border-color:var(--pink)}
+#say{position:absolute;left:470px;top:140px;transform:translateX(-50%);font:800 21px/1.2 var(--body);background:var(--yellow);border:2px solid var(--ink);border-radius:var(--r);padding:7px 14px;white-space:nowrap;transition:opacity .3s,transform .3s var(--ease-pop)}
+#say.off{opacity:0;transform:translateX(-50%) translateY(8px)}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .4s;font:600 15px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;max-width:62vw}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="konfety"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c" aria-label="Candy factory tray and a hungry monster"></canvas>
+  <div id="stage"><div id="say" class="off"></div></div>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblOrd"></span><span id="track"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="tip"></div>
+</div>
+<script>
+/* Конфетная фабрика. Монстр заказывает пример, на подносе надо собрать ровно ответ.
+   Конфеты, коробки по 10 и ящики по 100. 10 конфет сами упаковываются в коробку, 10 коробок в ящик;
+   если конфет не хватает, коробка сама открывается. Ловкий путь (меньше ходов) даёт бонус. 10 заказов = раунд. */
+(function(){
+var T=MQ.t, VW=1280, VH=720, N=10;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), stage=document.getElementById('stage'), sign=document.getElementById('sign'), sayEl=document.getElementById('say'), tipEl=document.getElementById('tip');
+var sc=1, ox=0, oy=0, dpr=1;
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',PAPER2='#E6E1D3',GREEN='#00A95C',RED='#FF665E',CARD='#E9D9B4';
+document.getElementById('lblOrd').textContent=T('Заказы','Orders');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+var TIP=T('Кнопки +1, +10, +100 кладут конфеты, коробки и ящики. Стрелки и Enter тоже работают.','Buttons +1, +10, +100 add candies, boxes and crates. Arrow keys and Enter work too.');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2;
+  stage.style.transform='translate('+ox+'px,'+oy+'px) scale('+sc+')'}
+addEventListener('resize',resize);resize();
+
+// ---------- урок: двузначное ± однозначное через десяток ----------
+var R=MQ.Gen.R, M='−';
+var LESSON=[[27,6],[38,7],[46,8],[59,4],[34,-6],[52,-6],[71,-4],[45,-8],[47,5],[33,-7]];
+function lessonList(l){
+  if(l===0)return LESSON.slice();
+  var out=[];while(out.length<N){var add=Math.random()<.5,a=l===1?R(21,89):R(102,385),b=l===1?R(3,9):R(4,9)+(Math.random()<.4?R(1,2)*10:0),u=a%10,bu=b%10;
+    if(add?u+bu<10:u>=bu)continue;if(!add&&b>=a)continue;out.push([a,add?b:-b])}
+  return out.sort(function(x,y){return (x[0]+Math.abs(x[1])*4)-(y[0]+Math.abs(y[1])*4)});
+}
+function lessonProb(pair){
+  var a=pair[0],b=pair[1],u=a%10,ans=a+b,ex;
+  if(b>0){var up=10-u;ex=b>up?a+' + '+up+' = '+(a+up)+', '+(a+up)+' + '+(b-up)+' = '+ans:a+' + '+b+' = '+ans}
+  else{var bb=-b;ex=bb>u&&u>0?a+' '+M+' '+u+' = '+(a-u)+', '+(a-u)+' '+M+' '+(bb-u)+' = '+ans:a+' '+M+' '+bb+' = '+ans}
+  return {q:b>0?a+' + '+b:a+' '+M+' '+(-b),a:ans,ans:String(ans),explain:ex,start:a};
+}
+
+// ---------- состояние ----------
+var topic='tens', level=0, list=[], idx=0, prob=null, target=0, score=0, correct=0, firstTry=true, over=true, busy=false, results=[], moves=0, par=0, parOps=null, showH=false, col=2;
+var c=0,b=0,o=0, slotT=[], boxT=[], crateT=[], candyCol=[], sprites=[], monster={s:1,open:0,chew:0,look:0,shake:0,happy:0}, now=0;
+function value(){var v=c*100+b*10+o;for(var i=0;i<sprites.length;i++)v+=sprites[i].val;return v}
+// задачи раунда по нарастающей: берём втрое больше, сортируем по «весу» чисел, идём от лёгких к трудным
+function diffKey(p){var m=String(p.q).match(/\d+/g)||[],s=0;for(var i=0;i<m.length;i++)s+=+m[i];return s+Math.abs(p.a||0)}
+function ramp(gen,n,key){key=key||diffKey;var pool=[],seen={};for(var k=0;k<n*8&&pool.length<n*3;k++){var p=gen();if(!p||seen[p.q])continue;seen[p.q]=1;pool.push(p)}
+  while(pool.length<n)pool.push(gen());pool.sort(function(a,b){return key(a)-key(b)});var out=[],st=pool.length/n;for(var i=0;i<n;i++)out.push(pool[Math.min(pool.length-1,Math.floor(i*st+Math.random()*st))]);return out}
+function makeProb(){
+  if(topic==='tens')return lessonProb(list[idx]);
+  var p=list[idx],m=p.q.match(/^(\d+) ([+−]) (\d+)$/);
+  p.start=m?+m[1]:0;return p;
+}
+// кратчайший путь по кнопкам ±1, ±10, ±100 (поиск в ширину по 0..999)
+var bfsPrev=new Int16Array(1000),bfsOp=new Int16Array(1000),bfsQ=new Int16Array(1000),OPS=[1,-1,10,-10,100,-100];
+function path(from,to){
+  bfsPrev.fill(-2);var h=0,t=0;bfsQ[t++]=from;bfsPrev[from]=-1;
+  while(h<t){var v=bfsQ[h++];if(v===to)break;for(var k=0;k<6;k++){var w=v+OPS[k];if(w<0||w>999||bfsPrev[w]!==-2)continue;bfsPrev[w]=v;bfsOp[w]=OPS[k];bfsQ[t++]=w}}
+  var ops=[];for(var x=to;x!==from&&bfsPrev[x]>=0;x=bfsPrev[x])ops.unshift(bfsOp[x]);return ops;
+}
+function opsText(ops){var n={},s=[];ops.forEach(function(k){n[k]=(n[k]||0)+1});
+  function w(u,c){return MQ.L==='en'?(u===100?(c===1?'crate':'crates'):u===10?(c===1?'box':'boxes'):(c===1?'candy':'candies')):(u===100?'ящ.':u===10?'кор.':'конф.')}
+  [100,10,1].forEach(function(u){if(n[u])s.push('+'+n[u]+' '+w(u,n[u]));if(n[-u])s.push(M+n[-u]+' '+w(u,n[-u]))});return s.join(', ')}
+
+// ---------- раскладка ----------
+var X={h:170,t:470,o:770}, BASE=520;
+function layout(){if(showH){X.h=170;X.t=470;X.o=770}else{X.h=-999;X.t=300;X.o=680}placeButtons()}
+function crateXY(i){return {x:X.h-100+(i%3)*100,y:BASE-Math.floor(i/3)*84}}
+function boxXY(i){return {x:X.t-98+(i%3)*98,y:BASE-Math.floor(i/3)*74}}
+var OB={w:318,h:156,y:400};
+function slotXY(i){return {x:X.o-124+(i%5)*62,y:OB.y-30+Math.floor(i/5)*62}}
+var MON={x:1110,y:430};
+
+// ---------- кнопки ----------
+var btns={},COLS=['h','t','o'],UNIT={h:100,t:10,o:1};
+function mkBtn(id,label,cls,fn){var e=document.createElement('button');e.type='button';e.className='mq-btn '+cls;e.innerHTML=label;e.onclick=function(ev){ev.stopPropagation();if(ev.detail)e.blur();fn()};stage.appendChild(e);btns[id]=e;return e}
+COLS.forEach(function(k,i){mkBtn(k+'-',M+UNIT[k],'minus',function(){col=i;step(k,-1)});mkBtn(k+'+','+'+UNIT[k],'yellow',function(){col=i;step(k,1)})});
+mkBtn('feed',T('Кормить','Feed')+MQ.icon('next'),'pink big',function(){feed()}).id='feed';
+function placeButtons(){COLS.forEach(function(k){var x=X[k],vis=k!=='h'||showH;btns[k+'-'].style.cssText='left:'+(x-128)+'px;top:604px;display:'+(vis?'':'none');btns[k+'+'].style.cssText='left:'+(x+32)+'px;top:604px;display:'+(vis?'':'none')});
+  btns.feed.style.cssText='left:'+(MON.x-125)+'px;top:626px'}
+function lockButtons(){var dis=busy||over;for(var k in btns)btns[k].disabled=dis}
+
+// ---------- ходы ----------
+var sayT=0;function say(s){sayEl.textContent=s;sayEl.classList.remove('off');clearTimeout(sayT);sayT=setTimeout(function(){sayEl.classList.add('off')},2200)}
+function drop(kind,i){if(kind==='o'){slotT[i]=now;candyCol[i]=(Math.random()*4)|0}else if(kind==='t')boxT[i]=now;else crateT[i]=now}
+function sprite(k,x0,y0,x1,y1,dur,val,end,arc){var s={k:k,x0:x0,y0:y0,x1:x1,y1:y1,t0:now,dur:dur,val:val,end:end,arc:arc==null?60:arc,cc:(Math.random()*4)|0};sprites.push(s);return s}
+function step(k,dir){
+  if(busy||over||MQ.paused)return;
+  if(dir>0&&value()+UNIT[k]>999){MQ.sfx('tick');return}
+  if(dir<0&&value()<UNIT[k]){MQ.sfx('tick');say(T('Столько нет на подносе','Not enough on the tray'));return}
+  moves++;tipEl.style.opacity=0;monster.look=k==='h'?-1:k==='t'?-.4:.3;
+  if(dir>0){
+    if(k==='o'){o++;drop('o',o-1);MQ.sfx('pop');if(o===10){busy=true;lockButtons();setTimeout(packBox,280)}}
+    else if(k==='t'){b++;drop('t',b-1);MQ.sfx('thud');if(b===10){busy=true;lockButtons();setTimeout(packCrate,280)}}
+    else{c++;drop('h',c-1);MQ.sfx('thud');if(!showH){showH=true;layout()}}
+  }else{
+    if(k==='o'){if(o>0){o--;away('o',slotXY(o))}else{busy=true;lockButtons();openBox(function(){o--;away('o',slotXY(o));done()})}}
+    else if(k==='t'){if(b>0){b--;away('t',boxXY(b))}else{busy=true;lockButtons();openCrate(function(){b--;away('t',boxXY(b));done()})}}
+    else{c--;away('h',crateXY(c))}
+  }
+}
+function done(){busy=false;lockButtons()}
+function away(k,p){sprite(k,p.x,p.y,p.x+(Math.random()-.5)*80,-60,420,0,null,-40);MQ.sfx('whoosh')}
+function packBox(){o=0;var to=boxXY(b);MQ.sfx('stamp');say(T('Полная коробка! 10 конфет = 1 десяток','Full box! 10 candies = 1 ten'));
+  sprite('t',X.o,OB.y,to.x,to.y,520,10,function(){b++;drop('t',b-1);MQ.sfx('thud');if(b===10)setTimeout(packCrate,200);else done()},90)}
+function packCrate(){b=0;if(!showH){showH=true;layout()}var to=crateXY(c);MQ.sfx('stamp');say(T('10 коробок = ящик на 100','10 boxes = a crate of 100'));
+  sprite('h',X.t,BASE-70,to.x,to.y,560,100,function(){c++;drop('h',c-1);MQ.sfx('thud');done()},90)}
+function openBox(then){
+  if(b===0){openCrate(function(){openBox(then)});return}
+  b--;var from=boxXY(b);say(T('Открыли коробку: 1 десяток = 10 конфет','Opened a box: 1 ten = 10 candies'));MQ.sfx('pop');
+  sprite('t',from.x,from.y,X.o,OB.y,480,10,function(){o=10;for(var i=0;i<10;i++){slotT[i]=now+i*25;candyCol[i]=(Math.random()*4)|0}setTimeout(then,330)},80);
+}
+function openCrate(then){c--;var from=crateXY(c);say(T('Открыли ящик: 1 сотня = 10 коробок','Opened a crate: 1 hundred = 10 boxes'));MQ.sfx('pop');
+  sprite('h',from.x,from.y,X.t,BASE-70,480,100,function(){b=10;for(var i=0;i<10;i++)boxT[i]=now+i*25;setTimeout(then,330)},80)}
+
+// ---------- заказ ----------
+function setSign(){var q=(prob.q.indexOf('?')>=0?prob.q:prob.q.indexOf('=')>=0?prob.q+T(',  x = ?',',  x = ?'):prob.q+' = ?');sign.classList.add('swap');setTimeout(function(){sign.classList.toggle('long',q.length>18);sign.innerHTML=MQ.fmt(q);sign.classList.remove('swap')},120)}
+function drawTrack(){var h='';for(var i=0;i<N;i++)h+='<i class="'+(i<results.length?(results[i]?'on':'miss'):'')+'"></i>';document.getElementById('track').innerHTML=h}
+function newOrder(){
+  prob=makeProb();target=prob.a;firstTry=true;moves=0;
+  c=Math.floor(prob.start/100);b=Math.floor(prob.start/10)%10;o=prob.start%10;
+  for(var i=0;i<10;i++){slotT[i]=now+i*40;boxT[i]=now+i*50;crateT[i]=now+i*60;candyCol[i]=(Math.random()*4)|0}
+  showH=prob.start>=100||target>=100;col=2;layout();
+  parOps=path(prob.start,target);par=parOps.length;
+  setSign();busy=false;lockButtons();monster.open=0;
+}
+function startRound(t,l){topic=t;level=l;idx=0;score=0;correct=0;results=[];over=false;sprites=[];monster.s=1;
+  list=t==='tens'?lessonList(l):ramp(function(){return MQ.make(t,l,{int:true,min:1,max:l<2?99:400})},N);document.getElementById('score').textContent=0;tipEl.textContent=TIP;tipEl.style.opacity=1;drawTrack();newOrder()}
+function feed(){
+  if(busy||over||MQ.paused)return;var v=value();
+  if(v===target){
+    busy=true;lockButtons();results.push(firstTry);if(firstTry)correct++;drawTrack();
+    var res=MQ.good(ox+MON.x*sc,oy+(MON.y-170)*sc,{points:10});score+=res.points;
+    if(firstTry&&moves<=par&&par>1){score+=5;setTimeout(function(){MQ.float(ox+(MON.x-20)*sc,oy+(MON.y-230)*sc,T('Ловко! +5','Smart! +5'))},250);say(T('Самый короткий путь: ','Shortest way: ')+moves+T(' ход.',' moves'))}
+    else if(par>1&&moves>par){tipEl.textContent=T('Можно быстрее, за ','Could be faster, in ')+par+': '+opsText(parOps);tipEl.style.opacity=1}
+    document.getElementById('score').textContent=score;MQ.hitstop(60);
+    eatAll(function(){monster.s=Math.min(1.35,monster.s+.035);idx++;if(idx>=N)finish();else newOrder()});
+  }else{
+    firstTry=false;monster.shake=1;
+    MQ.bad(ox+MON.x*sc,oy+(MON.y-170)*sc,{answer:prob.ans,explain:(v>target?T('На подносе ','On the tray ')+v+T(', это больше',', too many'):T('На подносе ','On the tray ')+v+T(', мало',', too few'))+'. '+(prob.explain||'')});
+  }
+}
+function eatAll(then){
+  monster.open=1;var list2=[],i;for(i=0;i<o;i++)list2.push(['o',slotXY(i)]);for(i=0;i<b;i++)list2.push(['t',boxXY(i)]);for(i=0;i<c;i++)list2.push(['h',crateXY(i)]);
+  o=0;b=0;c=0;var mouth={x:MON.x-10,y:MON.y-20};
+  list2.forEach(function(it,k){setTimeout(function(){var s=sprite(it[0],it[1].x,it[1].y,mouth.x,mouth.y,380,0,function(){monster.chew=1;if(k%2===0)MQ.sfx('pop')},70);s.shrink=1},k*55)});
+  setTimeout(function(){monster.open=0;monster.happy=1;MQ.sfx('combo');setTimeout(then,450)},list2.length*55+480);
+}
+function finish(){over=true;lockButtons();sign.innerHTML='';setTimeout(function(){MQ.result({correct:correct,total:N,score:score,title:T('Монстр сыт','Monster is full')})},500)}
+
+// ---------- клавиатура и автоигра ----------
+addEventListener('keydown',function(e){if(over)return;
+  if(e.key==='ArrowLeft'){col=Math.max(showH?0:1,col-1);MQ.sfx('tick');e.preventDefault()}
+  else if(e.key==='ArrowRight'){col=Math.min(2,col+1);MQ.sfx('tick');e.preventDefault()}
+  else if(e.key==='ArrowUp'||e.key==='+'||e.key==='='){step(COLS[col],1);e.preventDefault()}
+  else if(e.key==='ArrowDown'||e.key==='-'){step(COLS[col],-1);e.preventDefault()}
+  else if(e.key==='Enter'||e.key===' '){if(e.target&&e.target.tagName==='BUTTON')return;feed();e.preventDefault()}
+});
+MQ.autoplay=function(){ // один верный ход: по кратчайшему пути к ответу, потом «Кормить»
+  if(over||busy||sprites.length||!prob)return;var v=value();if(v===target){feed();return}
+  var op=path(v,target)[0];if(op==null)return;var k=Math.abs(op)===100?'h':Math.abs(op)===10?'t':'o';col=COLS.indexOf(k);step(k,op>0?1:-1);
+};
+
+// ---------- рисование ----------
+var dotC=(function(){var cc=document.createElement('canvas');cc.width=cc.height=7;var x=cc.getContext('2d');x.fillStyle='rgba(31,29,36,.25)';x.beginPath();x.arc(3.5,3.5,1.4,0,7);x.fill();return cc})(),dotP=null;
+var CANDY=[[PINK,YEL],[YEL,BLUE],[BLUE,PINK],[PINK,PINK]];
+function mulFill(col,fn){g.globalCompositeOperation='multiply';g.fillStyle=col;fn();g.fill();g.globalCompositeOperation='source-over'}
+function candy(x,y,s,ci,rot){g.save();g.translate(x,y);g.rotate(rot||0);g.scale(s,s);var cc=CANDY[ci];
+  g.lineWidth=2.5;g.strokeStyle=INK;g.lineJoin='round';
+  for(var d=-1;d<=1;d+=2){g.beginPath();g.moveTo(d*15,0);g.lineTo(d*29,-11);g.lineTo(d*25,0);g.lineTo(d*29,11);g.closePath();g.fillStyle=cc[0];g.globalCompositeOperation='multiply';g.fill();g.globalCompositeOperation='source-over';g.stroke()}
+  g.beginPath();g.arc(0,0,17,0,7);mulFill(cc[0],function(){});g.globalAlpha=.65;g.beginPath();g.arc(3,3,15,0,7);mulFill(cc[1],function(){});g.globalAlpha=1;
+  g.beginPath();g.arc(0,0,17,0,7);g.stroke();g.strokeStyle=PAPER;g.lineWidth=3;g.beginPath();g.arc(-2,-2,9,3.6,4.9);g.stroke();g.restore()}
+function box(x,y,s,lid){g.save();g.translate(x,y);g.scale(s,s);
+  g.fillStyle=CARD;g.fillRect(-40,-28,80,56);g.globalCompositeOperation='multiply';g.fillStyle='rgba(255,72,176,.85)';g.fillRect(-7,-28,14,56);g.globalCompositeOperation='source-over';
+  if(!dotP)dotP=g.createPattern(dotC,'repeat');g.fillStyle=dotP;g.fillRect(-40,8,80,20);
+  g.strokeStyle=INK;g.lineWidth=3;g.strokeRect(-40,-28,80,56);g.beginPath();g.moveTo(-40,-16);g.lineTo(40,-16);g.stroke();
+  g.fillStyle=PAPER;g.beginPath();g.ellipse(0,4,19,13,0,0,7);g.fill();g.lineWidth=2;g.stroke();g.fillStyle=INK;g.font='20px "Dela Gothic One"';g.textAlign='center';g.textBaseline='middle';g.fillText('10',0,5);g.restore()}
+function crate(x,y,s){g.save();g.translate(x,y);g.scale(s,s);
+  g.fillStyle=PAPER2;g.fillRect(-44,-34,88,68);g.globalCompositeOperation='multiply';g.fillStyle='rgba(0,104,168,.75)';g.fillRect(-44,-34,88,68);g.globalCompositeOperation='source-over';
+  g.strokeStyle=INK;g.lineWidth=3;g.strokeRect(-44,-34,88,68);g.lineWidth=2;for(var i=-1;i<=1;i+=2){g.beginPath();g.moveTo(-44,i*12);g.lineTo(44,i*12);g.stroke()}
+  g.fillStyle=YEL;g.fillRect(-26,-12,52,24);g.strokeRect(-26,-12,52,24);g.fillStyle=INK;g.font='20px "Dela Gothic One"';g.textAlign='center';g.textBaseline='middle';g.fillText('100',0,1);g.restore()}
+function pop(t0){var k=(now-t0)/320;if(k<0)return -1;if(k>=1)return 1;return 1+2.2*Math.pow(k-1,3)+1.2*Math.pow(k-1,2)}
+function drawMonster(t){
+  var m=monster,s=m.s*(1+Math.sin(t/420)*.015+m.chew*.06),jx=m.shake?Math.sin(t/30)*10*m.shake:0;m.shake*=.94;if(m.shake<.02)m.shake=0;m.chew*=.85;m.happy*=.97;
+  var hop=m.happy*Math.abs(Math.sin(t/110))*-18;
+  g.save();g.translate(MON.x+jx,MON.y+150+hop);g.scale(s,s);g.translate(0,-150);
+  g.fillStyle='rgba(31,29,36,.18)';g.beginPath();g.ellipse(0,150,120,14,0,0,7);g.fill();
+  g.strokeStyle=INK;g.lineWidth=3;
+  g.beginPath();g.moveTo(-70,-108);g.lineTo(-92,-170);g.lineTo(-40,-128);g.closePath();mulFill(YEL,function(){});g.stroke();
+  g.beginPath();g.moveTo(70,-108);g.lineTo(92,-170);g.lineTo(40,-128);g.closePath();mulFill(YEL,function(){});g.stroke();
+  function body(){g.beginPath();g.moveTo(-118,140);g.bezierCurveTo(-140,20,-120,-140,0,-140);g.bezierCurveTo(120,-140,140,20,118,140);g.closePath()}
+  body();mulFill(PINK,function(){});g.save();g.translate(6,8);g.globalAlpha=.42;body();mulFill(BLUE,function(){});g.restore();
+  if(!dotP)dotP=g.createPattern(dotC,'repeat');g.fillStyle=dotP;body();g.fill();body();g.stroke();
+  // глаза следят за действием
+  for(var d=-1;d<=1;d+=2){g.fillStyle=PAPER;g.beginPath();g.arc(d*40,-72,26,0,7);g.fill();g.stroke();g.fillStyle=INK;g.beginPath();g.arc(d*40+m.look*12,-68+(m.open?6:0),11,0,7);g.fill()}
+  if(m.shake){g.lineWidth=5;g.beginPath();g.moveTo(-70,-110);g.lineTo(-20,-100);g.moveTo(70,-110);g.lineTo(20,-100);g.stroke();g.lineWidth=3}
+  var mo=m.open?44+m.chew*-20:10+m.happy*8;
+  g.fillStyle=INK;g.beginPath();g.ellipse(0,-6,58,mo,0,0,Math.PI);g.lineTo(-58,-6);g.fill();
+  g.fillStyle=PAPER;for(var k=-2;k<=2;k++){g.beginPath();g.moveTo(k*20-8,-6);g.lineTo(k*20+8,-6);g.lineTo(k*20,8);g.fill()}
+  g.globalCompositeOperation='multiply';g.fillStyle=PINK;g.beginPath();g.arc(-78,-24,13,0,7);g.arc(78,-24,13,0,7);g.fill();g.globalCompositeOperation='source-over';
+  g.restore();
+}
+function label(s,x,y){g.font='800 17px "Golos Text"';g.fillStyle=PAPER;g.textAlign='center';g.textBaseline='middle';var w=g.measureText(s).width+22;g.fillStyle=INK;g.fillRect(x-w/2,y-14,w,28);g.fillStyle=PAPER;g.fillText(s.toUpperCase(),x,y+1)}
+function digit(d,x,y,sel){g.fillStyle=sel?YEL:PAPER;g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.rect(x-30,y-30,60,62);g.fill();g.stroke();g.fillStyle=INK;g.font='46px "Dela Gothic One"';g.textAlign='center';g.textBaseline='middle';g.fillText(d,x,y+3)}
+var last=0;
+function frame(t){
+  last=t;now=t;
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  // цех: пол, лента, трубы
+  if(!dotP)dotP=g.createPattern(dotC,'repeat');
+  g.globalCompositeOperation='multiply';g.fillStyle='rgba(255,232,0,.35)';g.fillRect(0,560,VW,160);g.fillStyle=dotP;g.fillRect(0,560,VW,160);g.globalCompositeOperation='source-over';
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(0,560);g.lineTo(VW,560);g.stroke();
+  g.lineWidth=2;for(var x=-((t/30)%40);x<940;x+=40){g.beginPath();g.moveTo(x,568);g.lineTo(x+18,568);g.stroke()}
+  // заголовки колонок и табло
+  var keys=showH?['h','t','o']:['t','o'],names={h:T('сотни','hundreds'),t:T('десятки','tens'),o:T('единицы','ones')},v=value();
+  var dg={h:Math.floor(v/100),t:Math.floor(v/10)%10,o:v%10};
+  for(var i=0;i<keys.length;i++){var k=keys[i],cx=X[k];
+    g.save();g.globalCompositeOperation='multiply';g.fillStyle=k==='o'?'rgba(255,72,176,.12)':k==='t'?'rgba(255,232,0,.3)':'rgba(0,104,168,.12)';g.fillRect(cx-145,186,290,360);g.restore();
+    if(COLS[col]===k){g.strokeStyle=PINK;g.lineWidth=4;g.setLineDash([10,7]);g.strokeRect(cx-145,186,290,360);g.setLineDash([])}
+    label(names[k],cx,200);digit(dg[k],cx,632,COLS[col]===k)}
+  // открытая коробка для единиц
+  g.fillStyle=CARD;g.strokeStyle=INK;g.lineWidth=3;g.fillRect(X.o-OB.w/2,OB.y-OB.h/2,OB.w,OB.h);g.fillStyle=dotP;g.fillRect(X.o-OB.w/2,OB.y-OB.h/2,OB.w,OB.h);g.strokeRect(X.o-OB.w/2,OB.y-OB.h/2,OB.w,OB.h);
+  g.beginPath();g.moveTo(X.o-OB.w/2,OB.y-OB.h/2);g.lineTo(X.o-OB.w/2-26,OB.y-OB.h/2-34);g.lineTo(X.o+OB.w/2+26,OB.y-OB.h/2-34);g.lineTo(X.o+OB.w/2,OB.y-OB.h/2);g.fillStyle=CARD;g.fill();g.stroke();
+  for(i=0;i<10;i++){var sp=slotXY(i);g.fillStyle=PAPER2;g.beginPath();g.arc(sp.x,sp.y,24,0,7);g.fill();g.lineWidth=2;g.stroke()}
+  for(i=0;i<o;i++){var k2=pop(slotT[i]);if(k2<0)continue;sp=slotXY(i);candy(sp.x,sp.y-(1-Math.min(1,k2))*120,.95*Math.max(.2,k2),candyCol[i],0)}
+  for(i=0;i<b;i++){k2=pop(boxT[i]);if(k2<0)continue;sp=boxXY(i);box(sp.x,sp.y-(1-Math.min(1,k2))*140,Math.max(.2,k2))}
+  for(i=0;i<c;i++){k2=pop(crateT[i]);if(k2<0)continue;sp=crateXY(i);crate(sp.x,sp.y-(1-Math.min(1,k2))*140,Math.max(.2,k2))}
+  if(!b&&!o&&!c&&!sprites.length&&!over){g.fillStyle='rgba(31,29,36,.45)';g.font='600 20px "Golos Text"';g.textAlign='center';g.fillText(T('поднос пуст','tray is empty'),showH?X.h:X.t,400)}
+  drawMonster(t);
+  // летящие предметы
+  for(i=0;i<sprites.length;i++){var s=sprites[i],e=(t-s.t0)/s.dur;if(e<0)continue;var ee=Math.min(1,e),px=s.x0+(s.x1-s.x0)*ee,py=s.y0+(s.y1-s.y0)*ee-Math.sin(ee*Math.PI)*s.arc,sz=s.shrink?1-ee*.75:1;
+    if(s.k==='o')candy(px,py,sz,s.cc,ee*5);else if(s.k==='t')box(px,py,sz);else crate(px,py,sz);
+    if(e>=1){sprites.splice(i,1);i--;if(s.end)s.end()}}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+layout();lockButtons();tipEl.textContent=TIP;
+MQ.menu({
+  title:{ru:'Конфетная фабрика',en:'Candy Factory'},
+  intro:{ru:'Монстр заказывает пример. Собери на подносе ровно ответ: конфеты, коробки по 10 и ящики по 100. Десять конфет сами упакуются в коробку. Кто соберёт за меньше ходов, получит бонус.',en:'The monster orders a sum. Build exactly the answer on the tray: candies, boxes of 10 and crates of 100. Ten loose candies pack themselves into a box. Fewer moves earn a bonus.'},
+  original:{id:'tens',ru:'Коробки по 10',en:'Boxes of 10',hint:'27 + 6 · 34 − 6'},
+  play:{ru:'К конвейеру',en:'Start the belt'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="konfety"><\/script>')</script>
+</body>
+</html>
