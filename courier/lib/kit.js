@@ -211,45 +211,57 @@
     if (qs.topic == null && lvl >= 0 && cfg.original) { onBody(function () { start(cfg.original.id, lvl); }); return; }
     onBody(function () { openMenu(); });
   }
+  // у каждой игры своя «краска» обложки: тень листа, кнопка старта, наклейка рекорда
+  var ACCENT = { pond: 'ok', courier: 'blue', konfety: 'pink', stable: 'yellow', nitro: 'pink', truck: 'yellow', robot: 'yellow', cookies: 'yellow', moon: 'blue', hoops: 'pink', teams: 'ok', safe: 'ok',
+    keeper: 'ok', laser: 'blue', duel: 'pink', loot: 'blue', triples: 'pink', flip: 'yellow', lab: 'ok', vesy: 'yellow', tanks: 'ok', reactor: 'pink', koloda: 'pink', slope: 'blue' };
   function openMenu() {
     var cfg = menuCfg, saved = store.get('menu', {}), topic = validTopic(saved.t) ? saved.t : (cfg.original ? cfg.original.id : cfg.topics[0]), level = saved.l != null ? saved.l : (cfg.level || 0);
     if (state.topic) { topic = state.topic; level = state.level; }
     closeSheets(); setPause(false);
-    var w = el('div', 'mq-sheetwrap'), sh = el('div', 'mq-sheet'); w.appendChild(sh); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', tt(cfg.title));
+    var acc = cfg.accent || ACCENT[GAME] || 'blue';
+    var w = el('div', 'mq-sheetwrap mq-menu acc-' + acc), sh = el('div', 'mq-sheet'); w.appendChild(sh); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', tt(cfg.title));
     var best = store.get('best', null);
-    var cover = el('div', 'mq-cover', '<h1>' + esc(tt(cfg.title)) + '</h1>' + (cfg.intro ? '<p>' + tt(cfg.intro) + '</p>' : '') +
-      (best ? '<div class="mq-best">' + t('Рекорд: ', 'Best: ') + '<b>' + best.score + '</b> · ' + esc(topicLabel(best.topic)) + ', ' + LV[best.level].toLowerCase() + '</div>' : ''));
+    // обложка: настоящий кадр игры во всю панель, название на бумажной этикетке поверх
+    var cover = el('div', 'mq-cover');
     var art = el('div', 'mq-art');
     if (cfg.art) { if (typeof cfg.art === 'string') art.innerHTML = cfg.art; else art.appendChild(cfg.art); }
-    else { var im = new Image(); im.alt = ''; var tsrc = cfg.thumb || (L === 'en' ? 'thumb-en.webp' : 'thumb.webp'); im.onerror = function () { if (!cfg.thumb && L === 'en' && /thumb-en/.test(im.src)) im.src = 'thumb.webp'; else art.remove(); }; im.src = tsrc; art.appendChild(im); }
+    else { var im = new Image(); im.alt = ''; var tsrc = cfg.thumb || (L === 'en' ? 'thumb-en.webp' : 'thumb.webp'); im.onerror = function () { if (!cfg.thumb && L === 'en' && /thumb-en/.test(im.src)) im.src = 'thumb.webp'; else im.remove(); }; im.src = tsrc; art.appendChild(im); }
     cover.appendChild(art);
+    cover.appendChild(el('div', 'mq-label', '<h1>' + esc(tt(cfg.title)) + '</h1>' + (cfg.intro ? '<p>' + tt(cfg.intro) + '</p>' : '')));
+    if (best) cover.appendChild(el('div', 'mq-best', '<span>' + t('рекорд', 'best') + '</span><b>' + best.score + '</b>'));
+    // бланк заказа: строки тем с примером, сложность, старт
     var pickEl = el('div', 'mq-pick');
     var lsw = el('div', 'mq-lang'); lsw.setAttribute('role', 'group'); lsw.setAttribute('aria-label', t('Язык', 'Language'));
     [['ru', 'RU'], ['en', 'EN']].forEach(function (p) { var b = el('button', '', p[1]); b.type = 'button'; b.lang = p[0]; b.setAttribute('aria-pressed', String(L === p[0]));
       b.onclick = function () { if (L !== p[0]) setLang(p[0]); }; lsw.appendChild(b); });
     pickEl.appendChild(lsw);
-    pickEl.appendChild(el('h3', '', t('Тема', 'Topic')));
-    var tg = el('div', 'grid');
+    pickEl.appendChild(el('h3', '', t('Что решаем', 'What to practise')));
+    var tg = el('div', 'mq-rows'); tg.setAttribute('role', 'group');
     var list = (cfg.original ? [cfg.original.id] : []).concat(cfg.topics.filter(function (x) { return !cfg.original || x !== cfg.original.id; }));
-    list.forEach(function (id) {
-      var orig = cfg.original && id === cfg.original.id, b = el('button', 'mq-chip' + (orig ? ' orig' : ''));
-      b.type = 'button'; b.innerHTML = esc(orig ? t('Как в уроке: ', 'Lesson: ') + tt(cfg.original) : topicLabel(id)) + '<small>' + fmt(orig ? (cfg.original.hint ? tt(cfg.original.hint) : '') : TOPIC_HINT[id] || '') + '</small>';
-      b.setAttribute('aria-pressed', String(id === topic)); b.onclick = function () { topic = id; tg.querySelectorAll('.mq-chip').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); sfx('tick'); };
+    var hasOrig = !!cfg.original;
+    list.forEach(function (id, i) {
+      if (hasOrig && i === 1) tg.appendChild(el('div', 'mq-or', t('или другая тема', 'or pick another topic')));
+      var orig = cfg.original && id === cfg.original.id, b = el('button', 'mq-row' + (orig ? ' orig' : ' gen'));
+      b.type = 'button';
+      b.innerHTML = '<i>' + (i < 9 ? '0' : '') + (i + 1) + '</i><span>' + esc(orig ? tt(cfg.original) : topicLabel(id)) + (orig ? '<em>' + t('урок', 'lesson') + '</em>' : '') + '</span><small>' + fmt(orig ? (cfg.original.hint ? tt(cfg.original.hint) : '') : TOPIC_HINT[id] || '') + '</small>';
+      b.setAttribute('aria-pressed', String(id === topic)); b.onclick = function () { topic = id; tg.querySelectorAll('.mq-row').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); sfx('tick'); };
       tg.appendChild(b);
     });
+    tg.classList.add(hasOrig ? 'chips' : 'flat');
     pickEl.appendChild(tg);
+    var foot = el('div', 'mq-foot');
     if (cfg.levels !== false) {
-      pickEl.appendChild(el('h3', '', t('Сложность', 'Level')));
-      var lg = el('div', 'grid l3');
-      LV.forEach(function (name, i) { var b = el('button', 'mq-chip', '<span class="mq-lv"><i class="on"></i><i class="' + (i > 0 ? 'on' : '') + '"></i><i class="' + (i > 1 ? 'on' : '') + '"></i></span>' + name);
-        b.type = 'button'; b.setAttribute('aria-pressed', String(i === level)); b.onclick = function () { level = i; lg.querySelectorAll('.mq-chip').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); sfx('tick'); }; lg.appendChild(b); });
-      pickEl.appendChild(lg);
+      var lg = el('div', 'mq-levels'); lg.setAttribute('role', 'group'); lg.setAttribute('aria-label', t('Сложность', 'Level'));
+      LV.forEach(function (name, i) { var b = el('button', '', '<span class="mq-lv"><i class="on"></i><i class="' + (i > 0 ? 'on' : '') + '"></i><i class="' + (i > 1 ? 'on' : '') + '"></i></span>' + name);
+        b.type = 'button'; b.setAttribute('aria-pressed', String(i === level)); b.onclick = function () { level = i; lg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); sfx('tick'); }; lg.appendChild(b); });
+      foot.appendChild(lg);
     }
-    var go = el('button', 'mq-btn pink big', esc(tt(cfg.play) || t('Играть', 'Play')) + icon('play')); go.type = 'button';
+    var go = el('button', 'mq-btn mq-go big', esc(tt(cfg.play) || t('Играть', 'Play')) + icon('play')); go.type = 'button';
     go.onclick = function () { sfx('stamp'); start(topic, level); };
-    pickEl.appendChild(go); sh.appendChild(cover); sh.appendChild(pickEl);
-    w.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === w) go.click(); });
-    document.body.appendChild(w); w.tabIndex = -1; go.focus({ preventScroll: true });
+    foot.appendChild(go); pickEl.appendChild(foot);
+    sh.appendChild(cover); sh.appendChild(pickEl);
+    w.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === w) { e.preventDefault(); go.click(); } });
+    document.body.appendChild(w); w.tabIndex = -1; w.focus({ preventScroll: true });
   }
 
   /* ---------- итоги раунда ---------- */
@@ -263,17 +275,22 @@
     var best = store.get('best', null), rec = !best || sc > best.score; if (rec && sc > 0) store.set('best', { score: sc, topic: state.topic, level: state.level });
     sfx('win'); started = false;
     for (var i = 0; i < 4; i++) rST(function () { burst(innerWidth * (.2 + Math.random() * .6), innerHeight * (.2 + Math.random() * .3), 34); }, i * 170);
-    closeSheets(); var w = el('div', 'mq-sheetwrap mq-result'), sh = el('div', 'mq-sheet'); w.appendChild(sh);
-    var starsH = '<div class="mq-stars">'; for (var k = 0; k < 3; k++) starsH += icon('star', k < st ? 'on' : '').replace('<svg', '<svg style="animation-delay:' + (.15 + k * .22) + 's"'); starsH += '</div>';
-    var cover = el('div', 'mq-cover', '<h1>' + esc(o.title || t('Раунд пройден', 'Round complete')) + '</h1>' + starsH +
-      '<div class="mq-score">' + sc + '</div><div class="mq-stat">' + (o.text ? esc(o.text) : t('Верно ', 'Correct ') + c + t(' из ', ' of ') + n + (bestStreak > 2 ? t(' · лучшая серия ', ' · best streak ') + bestStreak : '')) + '</div>' +
-      (rec && sc > 0 && best ? '<span class="mq-new">' + t('Новый рекорд', 'New best') + '</span>' : ''));
+    closeSheets();
+    var acc = (menuCfg && menuCfg.accent) || ACCENT[GAME] || 'blue';
+    var w = el('div', 'mq-sheetwrap mq-result acc-' + acc), sh = el('div', 'mq-sheet');
+    // штамп с итогом игры прямо поверх её сцены, под ним талон со звёздами, очками и кнопками
+    var stamp = el('div', 'mq-stamp', '<span>' + esc(o.title || t('Раунд пройден', 'Round complete')) + '</span>'); w.appendChild(stamp);
+    w.appendChild(sh);
+    var starsH = '<div class="mq-stars">'; for (var k = 0; k < 3; k++) starsH += icon('star', k < st ? 'on' : '').replace('<svg', '<svg style="animation-delay:' + (.35 + k * .22) + 's"'); starsH += '</div>';
+    var cover = el('div', 'mq-cover', starsH + '<div class="mq-score"><small>' + t('очки', 'score') + '</small>' + sc + '</div><div class="mq-stat">' + (o.text ? esc(o.text) : t('Верно ', 'Correct ') + c + t(' из ', ' of ') + n + (bestStreak > 2 ? t(' · лучшая серия ', ' · best streak ') + bestStreak : '')) +
+      (rec && sc > 0 && best ? ' <span class="mq-new">' + t('Новый рекорд', 'New best') + '</span>' : '') + '</div>');
     var pickEl = el('div', 'mq-pick');
     function btn(cls, label, ic, fn) { var b = el('button', 'mq-btn ' + cls, esc(label) + (ic ? icon(ic) : '')); b.type = 'button'; b.onclick = function () { sfx('stamp'); fn(); }; pickEl.appendChild(b); return b; }
-    var main = btn('pink big', t('Ещё раз', 'Again'), 'again', function () { closeSheets(); started = true; resetRound(); (o.onAgain || function () { menuCfg.onStart(state.topic, state.level); })(); });
-    if (o.onNext || state.level < 2) btn('yellow', o.nextLabel || t('Сложнее', 'Harder'), 'next', function () { closeSheets(); started = true; resetRound(); if (o.onNext) o.onNext(); else { state.level++; store.set('menu', { t: state.topic, l: state.level }); menuCfg.onStart(state.topic, state.level); } });
+    var main = btn('mq-go', t('Ещё раз', 'Again'), 'again', function () { closeSheets(); started = true; resetRound(); (o.onAgain || function () { menuCfg.onStart(state.topic, state.level); })(); });
+    if (o.onNext || state.level < 2) btn('paper', o.nextLabel || t('Сложнее', 'Harder'), 'next', function () { closeSheets(); started = true; resetRound(); if (o.onNext) o.onNext(); else { state.level++; store.set('menu', { t: state.topic, l: state.level }); menuCfg.onStart(state.topic, state.level); } });
     if (menuCfg) btn('paper', t('Другая тема', 'Change topic'), 'menu', openMenu);
-    sh.appendChild(cover); sh.appendChild(pickEl); document.body.appendChild(w); main.focus({ preventScroll: true });
+    sh.appendChild(cover); sh.appendChild(pickEl); document.body.appendChild(w); w.tabIndex = -1; w.focus({ preventScroll: true });
+    w.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === w) { e.preventDefault(); main.click(); } });
     return msg;
   }
 

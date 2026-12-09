@@ -290,7 +290,7 @@ function main() {
   });
 
   MQ.menu({
-    title: { ru: 'Лабора\u00ADтория', en: 'Solution Lab' },
+    title: { ru: 'Лаборатория', en: 'Solution Lab' },
     intro: { ru: 'Химик готовит раствор точной крепости. Собери уравнение из карточек, реши его и отмерь ровно столько, сколько нужно: весы и анализ всё проверят.', en: 'A chemist needs a solution of exactly the right strength. Build the equation from the cards, solve it and measure out exactly the right amount: the scale and the test will check.' },
     original: { id: 'conc', ru: 'Концентрация', en: 'Concentration', hint: { ru: '30 / (200 + x) = 0,1', en: '30 / (200 + x) = 0.1' } },
     play: { ru: 'В лабораторию', en: 'Start the lab' },

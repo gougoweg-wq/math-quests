@@ -171,7 +171,7 @@ function makeBg(){
   b.globalCompositeOperation='source-over';b.strokeStyle=INK;b.lineWidth=3;b.beginPath();b.arc(1260,800,250,0,7);b.stroke();
   b.setLineDash([4,10]);b.lineWidth=2;b.strokeStyle='rgba(31,29,36,.35)';b.beginPath();b.ellipse(640,400,560,250,-.08,0,7);b.stroke();b.beginPath();b.ellipse(640,400,380,170,.12,0,7);b.stroke();b.setLineDash([]);
   // звёзды: кресты чёрной и жёлтой краской
-  for(var i=0;i<90;i++){var x=Math.random()*VW,y=Math.random()*VH,s=2+Math.random()*5;b.strokeStyle=i%3?INK:PINK;b.lineWidth=i%3?1.6:2.4;b.globalAlpha=.55+Math.random()*.4;b.beginPath();b.moveTo(x-s,y);b.lineTo(x+s,y);b.moveTo(x,y-s);b.lineTo(x,y+s);b.stroke()}
+  for(var i=0;i<26;i++){var x=Math.random()*VW,y=Math.random()*VH,s=2+Math.random()*5;b.strokeStyle=i%3?INK:PINK;b.lineWidth=i%3?1.6:2.4;b.globalAlpha=.55+Math.random()*.4;b.beginPath();b.moveTo(x-s,y);b.lineTo(x+s,y);b.moveTo(x,y-s);b.lineTo(x,y+s);b.stroke()}
   b.globalAlpha=1;bg=c;
 }
 function txt(s,x,y,size,col){
@@ -201,7 +201,7 @@ function drawPlanet(p,t){
 }
 function drawParcel(x,y,s,rot){g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);g.fillStyle=YEL;g.strokeStyle=INK;g.lineWidth=3;g.fillRect(-13,-11,26,22);g.strokeStyle=PINK;g.lineWidth=4;g.beginPath();g.moveTo(0,-11);g.lineTo(0,11);g.moveTo(-13,0);g.lineTo(13,0);g.stroke();g.strokeStyle=INK;g.lineWidth=3;g.strokeRect(-13,-11,26,22);g.restore()}
 function drawShip(t,moving){
-  g.save();g.translate(ship.x,ship.y);g.rotate(ship.a);var b=ship.bump;g.scale(1+b*.2,1-b*.2);ship.bump*=.86;
+  g.save();g.translate(ship.x,ship.y);g.rotate(ship.a);var b=ship.bump;g.scale(1.3*(1+b*.2),1.3*(1-b*.2));ship.bump*=.86;
   if(moving){var fl=14+Math.sin(t/40)*6;g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.beginPath();g.moveTo(-30,-10);g.lineTo(-30-fl*2.2,0);g.lineTo(-30,10);g.fill();g.fillStyle='rgba(255,72,176,.8)';g.beginPath();g.moveTo(-30,-6);g.lineTo(-30-fl*1.3,0);g.lineTo(-30,6);g.fill();g.globalCompositeOperation='source-over'}
   g.strokeStyle=INK;g.lineWidth=3;
   g.globalCompositeOperation='multiply';g.fillStyle=BLUE;g.beginPath();g.moveTo(-18,-14);g.lineTo(-34,-30);g.lineTo(-30,-10);g.closePath();g.moveTo(-18,14);g.lineTo(-34,30);g.lineTo(-30,10);g.closePath();g.fill();g.globalCompositeOperation='source-over';
@@ -260,7 +260,7 @@ requestAnimationFrame(frame);
 MQ.menu({
   title:{ru:'Звёздный курьер',en:'Star Courier'},
   intro:{ru:'Ты космический курьер. Сверху посылка с примером, на планетах числа. Лети к планете с ответом, облетай астероиды и собирай звёздочки.',en:'You fly a space courier. The parcel shows a sum, the planets show numbers. Fly to the planet with the answer, dodge asteroids and grab stars.'},
-  original:{id:'galaxy',ru:'8 галактик',en:'8 galaxies',hint:'8 + 5 · 53 − 7 · 64 − 28'},
+  original:{id:'galaxy',ru:'8 галактик урока',en:'8 lesson galaxies',hint:{ru:'от «до 10» до двузначных',en:'from sums to 10 up to two-digit numbers'}},
   play:{ru:'Взлёт',en:'Launch'},
   onStart:startRound
 });

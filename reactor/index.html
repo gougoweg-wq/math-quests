@@ -369,7 +369,7 @@ function frame(t){
 requestAnimationFrame(frame);
 updSign(false);sign.innerHTML='';drawPips();
 MQ.menu({
-  title:'Term Reactor',
+  title:{ru:'Реактор',en:'Term Reactor'},
   intro:{ru:'Шары-слагаемые плавают в реакторе. Тащи шар на подобный: 3a + a сольются в 4a, противоположные погасят друг друга, а множитель раскроет скобку. Чужие пары отталкиваются.',en:'Term orbs float in the reactor. Drag an orb onto a like term: 3a + a fuse into 4a, opposites cancel out, and a multiplier opens its bracket. Wrong pairs bounce apart.'},
   original:{id:'like',ru:'Подобные и скобки',en:'Like terms and brackets',hint:'3a + 2b + a − b'},
   play:{ru:'Запустить',en:'Start reactor'},

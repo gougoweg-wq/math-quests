@@ -193,7 +193,7 @@ function startSafe() {
 // Сложность растёт за раунд: из 6 задач уровня берём ту, чей ответ по величине соответствует месту в раунде.
 function ramp(fn, i, n) { const c = Array.from({ length: 6 }, fn); c.sort((x, y) => Math.abs(+x.a || 0) - Math.abs(+y.a || 0)); return c[Math.round(i / Math.max(1, n - 1) * 5)]; }
 function askLock() {
-  state = 'choose'; setDial(['?', '?', '?', '?', '?', '?']); drawSlips(-1); lockButtons(true);
+  state = 'choose'; setDial(['•', '•', '•', '•', '•', '•']); drawSlips(-1); lockButtons(true);
   setNote(T('Замок ', 'Lock ') + (lock + 1) + T(' из ', ' of ') + LOCKS + (topic === 'vault' ? ' · ' + SAFE_NAMES[safeI] : ''), T('Какой замок вскрываем?', 'Which lock do we crack?'), T('Сложнее замок, больше очков. Клавиши 1, 2, 3', 'Harder lock, more points. Keys 1, 2, 3'));
 }
 function chooseLock(d) {
@@ -308,11 +308,11 @@ bolts.forEach(b => b.userData.out = 0);
 requestAnimationFrame(frame);
 
 fontsReady().then(() => {
-  setDial(['?', '?', '?', '?', '?', '?']);
+  setDial(['•', '•', '•', '•', '•', '•']);
   MQ.menu({
     title: { ru: 'Взлом сейфа', en: 'Safe Cracker' },
     intro: { ru: 'Выбирай замок, решай пример и крути диск на ответ. За каждый замок получишь цифру кода, запомни её: бумажка перевернётся. В конце набери код по памяти и забери золото.', en: 'Pick a lock, solve it and turn the dial to the answer. Each lock gives you one digit of the code: remember it, the slip flips over. Then dial the code from memory and grab the gold.' },
-    original: { id: 'vault', ru: 'Три сейфа урока', en: 'Lesson safes', hint: { ru: '34 × 11, 3x + 5 = 20, ловушки', en: '34 × 11, 3x + 5 = 20, tricks' } },
+    original: { id: 'vault', ru: 'Умножение в уме и задачи с подвохом', en: 'Mental multiplication and trick questions', hint: { ru: '34 × 11,  3x + 5 = 20', en: '34 × 11,  3x + 5 = 20' } },
     play: { ru: 'На дело', en: 'Crack it' },
     onStart: startRound
   });
