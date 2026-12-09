@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Triple Match</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:12px 18px 8px}
+#top{width:100%;height:88px;flex:none;position:relative}
+#bed{position:absolute;left:50%;top:2px;transform:translateX(-50%);display:flex;gap:6px;align-items:center}
+#bed .eqs{font:400 30px/1 var(--display);text-shadow:var(--misreg)}
+.slot{width:clamp(104px,13vw,176px);height:74px;border:3px dashed var(--ink);border-radius:var(--r);background:var(--paper);display:flex;flex-direction:column;overflow:hidden;transition:transform .2s var(--ease-pop)}
+.slot .k{font:800 11px/1 var(--body);letter-spacing:.07em;text-transform:uppercase;padding:5px 8px 4px;border-bottom:2px solid var(--ink);white-space:nowrap;overflow:hidden}
+.slot .v{flex:1;display:grid;place-items:center;font:400 21px/1 var(--display);padding:0 6px;text-align:center;white-space:nowrap;overflow:hidden}
+.slot .v em{font-style:normal;color:rgba(31,29,36,.25);font-size:30px}
+.slot.on{border-style:solid;box-shadow:4px 5px 0 var(--ink);transform:rotate(-1.5deg)}
+.slot.flash{animation:sflash .45s var(--ease-pop)}@keyframes sflash{40%{transform:scale(1.12) rotate(2deg)}}
+.k0{background:var(--blue);color:var(--paper)}.k1{background:var(--pink);color:var(--ink)}.k2{background:var(--yellow);color:var(--ink)}
+#hud{position:absolute;right:0;top:0;display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#board{flex:1;min-height:0;width:100%;display:grid;justify-content:center;align-content:center;gap:var(--gap,12px)}
+.card{appearance:none;margin:0;padding:0;border:3px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:4px 5px 0 var(--ink);transform:rotate(var(--rot,0deg));transition:transform .16s var(--ease-out),box-shadow .16s var(--ease-out),background-color .15s;position:relative;font-family:var(--display)}
+.card:hover{transform:rotate(var(--rot,0deg)) translateY(-3px)}
+.card .band{flex:none;height:24%;display:flex;align-items:center;padding:0 9px;font:800 calc(var(--ch,110px)*.105)/1 var(--body);letter-spacing:.07em;text-transform:uppercase;border-bottom:3px solid var(--ink);
+  background-image:radial-gradient(rgba(31,29,36,.2) 28%,transparent 31%);background-size:6px 6px;white-space:nowrap;overflow:hidden}
+.card .band.k0{background-color:var(--blue)}.card .band.k1{background-color:var(--pink)}.card .band.k2{background-color:var(--yellow)}
+.card .val{flex:1;display:grid;place-items:center;padding:2px 8px;text-align:center;line-height:1.05;text-shadow:var(--misreg);overflow:hidden;min-height:0}
+.card.sel{background:#FFF7A8;transform:rotate(0deg) translateY(-9px) scale(1.04);box-shadow:6px 9px 0 var(--pink);outline:3px solid var(--ink)}
+.card.gone{visibility:hidden;pointer-events:none}
+.card.misprint{pointer-events:none}
+.card:focus-visible{outline:4px solid var(--pink);outline-offset:3px}
+.hole{border:3px dashed rgba(31,29,36,.18);border-radius:var(--r)}
+#track{flex:none;height:46px;display:flex;gap:6px;align-items:center}
+#track .lbl{font:800 13px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:6px}
+.tk{width:30px;height:30px;border:2px solid var(--ink);border-radius:6px;background:var(--paper-2);position:relative;overflow:hidden}
+.tk i{position:absolute;top:-4px;bottom:-4px;width:12px;mix-blend-mode:multiply;transform:scaleY(0);transform-origin:bottom}
+.tk i:nth-child(1){left:1px;background:var(--blue)}.tk i:nth-child(2){left:8px;background:var(--pink)}.tk i:nth-child(3){left:15px;background:var(--yellow)}
+.tk.on i{transform:none;transition:transform .3s var(--ease-pop)}.tk.on i:nth-child(2){transition-delay:.08s}.tk.on i:nth-child(3){transition-delay:.16s}
+.tk.miss{border-style:dashed}
+@media (max-height:560px){#top{height:80px}.slot{height:66px}#track{height:38px}.tk{width:24px;height:24px}}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="triples"></script>
+</head>
+<body data-no-streak>
+<div id="game" data-mq-shake>
+  <div id="top">
+    <div id="bed"></div>
+    <div id="hud"><div class="box" id="combo" style="display:none"><span id="lblCombo"></span><b id="mult">×2</b></div><div class="box"><span id="lblSheet"></span><b id="sheet">1/3</b></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  </div>
+  <div id="board" role="grid" aria-label="Cards"></div>
+  <div id="track"></div>
+</div>
+<script>
+/* Triple Match. На листе карточки трёх цветов. Тройка = три карточки с одним и тем же числом, по одной каждого цвета:
+   для урока дробь / десятичная / проценты, для остальных тем пример / ответ / то же число иначе.
+   На каждом листе есть «брак»: по одной лишней карточке каждого цвета, они ни к чему не подходят. 12 троек за раунд. */
+(function(){
+var T=MQ.t, G=MQ.Gen, R=G.R, pick=G.pick, shuffle=G.shuffle, M='−', RU=MQ.L==='ru';
+var TOTAL=12;
+var boardEl=document.getElementById('board'), bedEl=document.getElementById('bed'), trackEl=document.getElementById('track');
+document.getElementById('lblSheet').textContent=T('Лист','Sheet');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+document.getElementById('lblCombo').textContent=T('Серия','Combo');
+function drawCombo(){var c=document.getElementById('combo');c.style.display=MQ.mult>1?'':'none';document.getElementById('mult').textContent='×'+MQ.mult}
+
+function same(a,b){return Math.abs(a-b)<1e-9}
+function num(v){return v<0?M+(-v):String(v)}
+function dec(v){var s=String(Math.round(v*1000)/1000);return RU?s.replace('.',','):s}
+function pctS(v){var s=String(Math.round(v*1000)/10);return (RU?s.replace('.',','):s)+'%'}
+function fstr(n,d){return d===1?num(n):n+'/'+d}
+
+// ---------- урок: дробь / десятичная / проценты ----------
+function fdpPool(l){
+  var dens=l===0?[2,4,5,10]:l===1?[2,4,5,10,20,25]:[4,5,8,20,25,40],out=[];
+  dens.forEach(function(d){for(var n=1;n<d;n++)if(G.gcd(n,d)===1)out.push({n:n,d:d})});
+  if(l===2)[[5,4],[3,2],[6,5],[7,4],[9,8]].forEach(function(f){out.push({n:f[0],d:f[1]})});
+  return out;
+}
+function fracText(f,l){ // на среднем и сложном уровне дробь иногда не сокращена
+  if(l>0&&Math.random()<.4){var k=l===1?2:pick([2,3,4]);if(f.d*k<=48)return (f.n*k)+'/'+(f.d*k)}
+  return f.n+'/'+f.d;
+}
+function fdpTriple(l){var f=pick(fdpPool(l)),v=f.n/f.d;return {val:v,f:f,texts:[fracText(f,l),dec(v),pctS(v)],vs:pctS(v)}}
+function fdpDecoys(tris,has,l){
+  var out=[null,null,null],t,g=0,pool=fdpPool(l);
+  while(!out[0]&&g++<60){var f=pick(pool);if(!has(f.n/f.d))out[0]={val:f.n/f.d,text:fracText(f,l),vs:pctS(f.n/f.d)}}
+  g=0;while(!out[1]&&g++<60){t=pick(tris);var c=[parseFloat('0.'+t.f.n+''+t.f.d),parseFloat('0.'+t.f.d),t.val*10,t.val/10,t.val+.1].filter(function(x){return x>0&&x<20&&!has(x)&&Math.abs(Math.round(x*1000)-x*1000)<1e-6});if(c.length){var x=pick(c);out[1]={val:x,text:dec(x),vs:pctS(x)}}}
+  g=0;while(!out[2]&&g++<60){t=pick(tris);var c2=[(t.f.n*10+t.f.d)/100,t.f.d/100,t.f.n/100,t.val/10,t.val+.05].filter(function(x){return x>0&&x<20&&!has(x)&&Math.abs(Math.round(x*1000)-x*1000)<1e-6});if(c2.length){var y=pick(c2);out[2]={val:y,text:pctS(y),vs:pctS(y)}}}
+  return out;
+}
+
+// ---------- остальные темы: пример / ответ / то же число иначе ----------
+function mk(t,l,o){var p=MQ.make(t,l,o);if(p.unit==='%'&&MQ.L==='en')p.q=p.q.replace(/^What % of (\S+) is (\S+)\?$/,'$1 is what % of $2?');return p} // EN-формулировка gen.js читается наоборот
+function intForm(v,avoid){
+  var f=[],k;
+  if(v>=4){var a=v>=100?Math.round(v*R(3,7)/100)*10:R(1,v-1);if(a>0&&a<v)f.push(a+' + '+(v-a))}
+  k=v>=100?R(11,89):R(2,9);f.push((v+k)+' '+M+' '+k);
+  var pairs=[];for(var i=2;i*i<=v;i++)if(v%i===0)pairs.push(i+' × '+v/i);if(pairs.length)f.push(pick(pairs));
+  if(v<=60&&v>0){k=R(2,5);f.push(v*k+' ÷ '+k)}
+  f=f.filter(function(s){return s!==avoid});return f.length?pick(f):(v+1)+' '+M+' 1';
+}
+function fracForm(n,d,avoid){
+  var f=[],k=R(2,3);f.push(n*k+'/'+d*k);
+  if([2,4,5,8,10,20,25,40,50].indexOf(d)>=0)f.push(dec(n/d));
+  if(n<d)f.push('1 '+M+' '+(d-n)+'/'+d);
+  f=f.filter(function(s){return s!==avoid});return pick(f);
+}
+function genTriple(topic,l){
+  var p=mk(topic,l),pc=p.unit==='%',eqv;
+  if(pc){var fr=G.fr(p.a,100);eqv=fr.d===1?String(fr.n):fr.n+'/'+fr.d}
+  else if(p.af&&p.af.d>1)eqv=fracForm(p.af.n,p.af.d,p.q);
+  else eqv=intForm(p.a,p.q);
+  return {val:p.a,p:p,pc:pc,texts:[p.q,p.ans+(pc?'%':''),eqv],vs:p.ans+(pc?'%':'')};
+}
+function genDecoys(topic,l,tris,has){
+  var out=[null,null,null],g=0,t;
+  while(!out[0]&&g++<80){var p=mk(topic,l);if(!has(p.a))out[0]={val:p.a,text:p.q,vs:p.ans+(p.unit==='%'?'%':'')}}
+  g=0;while(!out[1]&&g++<80){t=pick(tris);var ch=pick(t.p.choices),v=G.parse(ch);if(isFinite(v)&&!has(v))out[1]={val:v,text:ch+(t.pc?'%':''),vs:ch+(t.pc?'%':'')}}
+  g=0;while(!out[2]&&g++<80){t=pick(tris);
+    if(t.pc){var w=t.val+pick([-5,5,10,-10]);if(w>0&&!has(w)){var fr=G.fr(w,100);out[2]={val:w,text:fr.n+'/'+fr.d,vs:w+'%'}}}
+    else if(t.p.af&&t.p.af.d>1){var n2=t.p.af.n+pick([-1,1,2]),d2=t.p.af.d;if(n2>0){var f2=G.fr(n2,d2);if(f2.d>1&&!has(f2.n/f2.d))out[2]={val:f2.n/f2.d,text:fracForm(f2.n,f2.d,''),vs:G.fs(f2)}}}
+    else{var w2=t.val+pick([1,-1,2,10,-10]);if(w2>0&&!has(w2))out[2]={val:w2,text:intForm(w2,''),vs:num(w2)}}}
+  return out;
+}
+
+// ---------- уравнения: уравнение / корень / шаг решения ----------
+function lin(k,s){return (k===1?'':k===-1?M:k<0?M+(-k):k)+'x'+(s?(s>0?' + '+s:' '+M+' '+(-s)):'')}
+function eqTriple(l){
+  var x=R(l===2?-6:1,l===0?12:10),a,b,c,d,q,st;if(x===0)x=3;
+  if(l===0){var k=R(0,2);
+    if(k===0){b=R(2,20);q='x + '+b+' = '+num(x+b);st='x = '+num(x+b)+' '+M+' '+b}
+    else if(k===1){b=R(2,15);q='x '+M+' '+b+' = '+num(x-b);st='x = '+num(x-b)+' + '+b}
+    else{a=R(2,9);q=a+'x = '+num(a*x);st='x = '+num(a*x)+' ÷ '+a}}
+  else if(l===1){a=R(2,9);b=R(1,20)*(Math.random()<.3?-1:1);c=a*x+b;q=lin(a,b)+' = '+num(c);st=a+'x = '+num(c-b)}
+  else if(Math.random()<.5){a=R(3,9);c=R(1,a-1);b=R(-12,12);d=(a-c)*x+b;q=lin(a,b)+' = '+lin(c,d);st=lin(a-c,0)+' = '+num(d-b)}
+  else{a=R(2,5);b=R(1,6)*(Math.random()<.4?-1:1);c=a*(x+b);q=a+'(x '+(b>0?'+ '+b:M+' '+(-b))+') = '+num(c);st='x '+(b>0?'+ '+b:M+' '+(-b))+' = '+num(c/a)}
+  return {val:x,texts:[q,'x = '+num(x),st],vs:'x = '+num(x)};
+}
+function eqDecoys(l,tris,has){
+  var out=[null,null,null],g=0;
+  while(!out[0]&&g++<80){var t=eqTriple(l);if(!has(t.val))out[0]={val:t.val,text:t.texts[0],vs:t.vs}}
+  g=0;while(!out[1]&&g++<80){var w=pick(tris).val+pick([1,-1,2,-2]);if(l<2&&w<1)continue;if(!has(w))out[1]={val:w,text:'x = '+num(w),vs:'x = '+num(w)}}
+  g=0;while(!out[2]&&g++<80){var t2=eqTriple(l);if(!has(t2.val))out[2]={val:t2.val,text:t2.texts[2],vs:t2.vs}}
+  return out;
+}
+
+// ---------- лист ----------
+var topic='fdp',level=0,sheets=4,perSheet=3,sheetNo=0,cards=[],sel=[null,null,null],done=0,correct=0,clean=true,score=0,busy=false,over=true,cols=4,rows=3;
+function kinds(){
+  if(topic==='fdp')return [T('Дробь','Fraction'),T('Десятичная','Decimal'),T('Проценты','Percent')];
+  if(topic==='eq')return [T('Уравнение','Equation'),T('Корень','Root'),T('Шаг решения','Step')];
+  return [T('Пример','Problem'),T('Ответ','Answer'),T('То же число','Same value')];
+}
+function makeSheet(n,nd){
+  for(var tries=0;tries<300;tries++){
+    var tris=[],vals=[],g=0;
+    function has(v){return vals.some(function(u){return same(u,v)})}
+    while(tris.length<n&&g++<400){var t=topic==='fdp'?fdpTriple(level):topic==='eq'?eqTriple(level):genTriple(topic,level);if(has(t.val))continue;
+      if(t.texts[0]===t.texts[2]||t.texts[1]===t.texts[2])continue;tris.push(t);vals.push(t.val)}
+    if(tris.length<n)continue;
+    var dc=topic==='fdp'?fdpDecoys(tris,has,level):topic==='eq'?eqDecoys(level,tris,has):genDecoys(topic,level,tris,has);
+    if(dc.some(function(c){return !c}))continue;
+    if(same(dc[0].val,dc[1].val)&&same(dc[1].val,dc[2].val))continue;
+    var list=[],texts={},dup=false;
+    tris.forEach(function(t,i){t.texts.forEach(function(s,k){list.push({kind:k,val:t.val,text:s,vs:t.vs,tri:i,ex:k===0&&t.p&&t.p.explain?t.p.explain:''})})});
+    var keep=shuffle([0,1,2]).slice(0,nd); // брака больше с каждым листом: 1, 2, 3
+    dc.forEach(function(c,k){if(keep.indexOf(k)>=0)list.push({kind:k,val:c.val,text:c.text,vs:c.vs,tri:-1})});
+    list.forEach(function(c){if(texts[c.text])dup=true;texts[c.text]=1});
+    if(dup)continue;
+    return shuffle(list);
+  }
+  return null;
+}
+function visLen(s){return String(s).replace(/(−?\d+)\/(\d+)/g,function(m,a,b){return 'x'.repeat(Math.max(a.length,b.length))}).length}
+function layout(){
+  var r=boardEl.getBoundingClientRect(),gap=Math.max(8,Math.min(16,r.width*.012)),W=r.width,H=r.height-8;
+  var cw=(W-gap*(cols-1))/cols,ch=(H-gap*(rows-1))/rows;cw=Math.min(cw,ch*1.62,250);ch=Math.min(ch,cw*.82);
+  boardEl.style.setProperty('--gap',gap+'px');boardEl.style.setProperty('--ch',ch+'px');
+  boardEl.style.gridTemplateColumns='repeat('+cols+','+cw+'px)';boardEl.style.gridTemplateRows='repeat('+rows+','+ch+'px)';
+  cards.forEach(function(c){var n=visLen(c.text),e=c.val_el,fs=ch*(n<=4?.4:n<=7?.31:n<=11?.24:n<=17?.18:.15);if(/\d\/\d/.test(c.text))fs=Math.min(fs,ch*.27);
+    e.style.whiteSpace=n>16?'normal':'nowrap';e.style.fontSize=fs+'px';
+    for(var g=0;g<14&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1);g++){fs*=.9;e.style.fontSize=fs+'px'}});
+}
+addEventListener('resize',function(){if(cards.length)layout()});
+function deal(){
+  var list=makeSheet(perSheet,Math.min(3,sheetNo+1));rows=3;cols=Math.ceil(list.length/3);cards=[];boardEl.innerHTML='';sel=[null,null,null];drawBed();
+  document.getElementById('sheet').textContent=(sheetNo+1)+'/'+sheets;
+  var K=kinds();
+  list.forEach(function(c,i){
+    var b=document.createElement('button');b.type='button';b.className='card';b.style.setProperty('--rot',(Math.random()*3-1.5).toFixed(2)+'deg');
+    b.innerHTML='<span class="band k'+c.kind+'">'+MQ.esc(K[c.kind])+'</span><span class="val"><span>'+MQ.fmt(c.text)+'</span></span>';
+    b.setAttribute('aria-label',K[c.kind]+': '+c.text);c.el=b;c.val_el=b.querySelector('.val');c.i=i;
+    b.addEventListener('click',function(){tap(c)});boardEl.appendChild(b);cards.push(c);
+    if(b.animate)b.animate([{transform:'translateY(-60px) rotate(-8deg)',opacity:0},{transform:'rotate(var(--rot,0deg))',opacity:1}],{duration:380,delay:i*35,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});
+  });
+  layout();MQ.sfx('whoosh');
+}
+function drawBed(){
+  var K=kinds(),h='';
+  for(var k=0;k<3;k++){var c=sel[k];h+=(k?'<span class="eqs">=</span>':'')+'<div class="slot'+(c?' on':'')+'" id="slot'+k+'"><span class="k k'+k+'">'+MQ.esc(K[k])+'</span><span class="v"><span>'+(c?MQ.fmt(c.text):'<em>?</em>')+'</span></span></div>'}
+  bedEl.innerHTML=h;
+  for(k=0;k<3;k++)if(sel[k]){var v=document.querySelector('#slot'+k+' .v'),n=visLen(sel[k].text);var fs=/\d\/\d/.test(sel[k].text)?19:24;v.style.whiteSpace=n>16?'normal':'nowrap';v.style.lineHeight='1.05';v.style.fontSize=fs+'px';
+    for(var g=0;g<12&&(v.scrollWidth>v.clientWidth+1||v.scrollHeight>v.clientHeight+1);g++){fs*=.9;v.style.fontSize=fs+'px'}}
+}
+function drawTrack(){var h='<span class="lbl">'+T('Тройки','Triples')+'</span>';for(var i=0;i<TOTAL;i++)h+='<div class="tk'+(i<done?' on':'')+'"><i></i><i></i><i></i></div>';trackEl.innerHTML=h}
+function center(el){var r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
+
+// ---------- ход ----------
+function tap(c){
+  if(busy||over||c.gone||MQ.paused)return;
+  if(sel[c.kind]===c){sel[c.kind]=null;c.el.classList.remove('sel');MQ.sfx('tick');drawBed();return}
+  if(sel[c.kind])sel[c.kind].el.classList.remove('sel');
+  sel[c.kind]=c;c.el.classList.add('sel');MQ.sfx('pop');drawBed();
+  var s=document.getElementById('slot'+c.kind);s.classList.add('flash');
+  if(sel[0]&&sel[1]&&sel[2])check();
+}
+function check(){
+  busy=true;var a=sel.slice(),ok=same(a[0].val,a[1].val)&&same(a[1].val,a[2].val)&&a[0].tri>=0;
+  var bc=center(bedEl);
+  if(ok){
+    a.forEach(function(c,k){var from=center(c.el),to=center(document.getElementById('slot'+k));
+      c.el.animate([{transform:'rotate(0deg) translateY(-9px) scale(1.04)'},{transform:'translate('+(to.x-from.x)+'px,'+(to.y-from.y)+'px) scale(.55) rotate('+(k-1)*6+'deg)',opacity:.9}],{duration:300,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'})});
+    setTimeout(function(){
+      a.forEach(function(c){c.gone=true;c.el.classList.remove('sel');c.el.classList.add('gone');c.el.tabIndex=-1});
+      var r=MQ.good(bc.x,bc.y+20,{points:10});score+=r.points;if(clean)correct++;clean=true;MQ.hitstop(60);MQ.sfx('stamp');
+      done++;document.getElementById('score').textContent=score;drawTrack();drawCombo();
+      sel=[null,null,null];drawBed();busy=false;
+      if(cards.every(function(c){return c.gone||c.tri<0}))endSheet();else focusFirst();
+    },310);
+  }else{
+    clean=false;score=Math.max(0,score-5);setTimeout(drawCombo,0);document.getElementById('score').textContent=score;
+    var ex=a.map(function(c){return c.ex?c.text+': '+c.ex:c.text===c.vs?c.text:c.text+' = '+c.vs}).join('   ·   ');
+    MQ.bad(bc.x,bc.y+20,{explain:ex,ms:3200});
+    a.forEach(function(c){c.el.animate([{transform:'translateX(0)'},{transform:'translateX(-9px) rotate(-3deg)'},{transform:'translateX(9px) rotate(3deg)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:380})});
+    setTimeout(function(){a.forEach(function(c){c.el.classList.remove('sel')});sel=[null,null,null];drawBed();busy=false},650);
+  }
+}
+function endSheet(){
+  busy=true;
+  // брак: оставшиеся карточки ни к чему не подходили, их сминают и выбрасывают
+  cards.forEach(function(c,i){if(c.gone)return;c.el.classList.add('misprint');
+    c.el.animate([{transform:'rotate(var(--rot,0deg))'},{transform:'translateY(14px) rotate(-6deg) scale(.95)',offset:.3},{transform:'translateY(110vh) rotate(40deg) scale(.6)'}],{duration:700,delay:200+i*20,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'})});
+  MQ.callout(T('Брак в корзину','Misprints out'));
+  setTimeout(function(){
+    sheetNo++;
+    if(sheetNo>=sheets||done>=TOTAL){over=true;busy=false;MQ.result({correct:correct,total:TOTAL,score:score,title:T('Все тройки собраны','All triples matched')});return}
+    deal();busy=false;focusFirst();
+  },1150);
+}
+function focusFirst(){var c=cards.find(function(c){return !c.gone});if(c&&document.activeElement&&document.activeElement.classList.contains('card'))c.el.focus({preventScroll:true})}
+
+// ---------- клавиатура: стрелки по сетке ----------
+addEventListener('keydown',function(e){
+  if(over)return;var d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;e.preventDefault();
+  var cur=cards.find(function(c){return c.el===document.activeElement});
+  if(!cur){var f=cards.find(function(c){return !c.gone});if(f)f.el.focus();return}
+  var x=cur.i%cols,y=Math.floor(cur.i/cols);
+  for(var s=0;s<cols*rows;s++){x=(x+d[0]+cols)%cols;y=(y+d[1]+rows)%rows;var n=cards[y*cols+x];if(n&&!n.gone){n.el.focus();MQ.sfx('tick');return}}
+});
+
+function startRound(t,l){
+  topic=t;level=l;perSheet=l===0?3:4;sheets=TOTAL/perSheet;cols=l===0?4:5;rows=3;
+  sheetNo=0;done=0;correct=0;clean=true;score=0;busy=false;over=false;
+  document.getElementById('score').textContent=0;drawTrack();drawCombo();deal();
+}
+MQ.autoplay=function(){
+  if(busy||over)return;
+  var picked=sel.filter(Boolean),tri=picked.length?picked[0].tri:-1;
+  if(picked.some(function(c){return c.tri!==tri||c.tri<0})){picked.forEach(function(c){tap(c)});return}
+  if(tri<0){var f=cards.find(function(c){return !c.gone&&c.tri>=0});if(!f)return;tri=f.tri}
+  for(var k=0;k<3;k++){var c=cards.find(function(c){return c.tri===tri&&c.kind===k});if(sel[k]!==c){tap(c);return}}
+};
+
+drawBed();drawTrack();
+MQ.menu({
+  title:{ru:'Тройки',en:'Triple Match'},
+  intro:{ru:'В каждой тройке одно и то же число, записанное тремя способами. Собери по одной карточке каждого цвета. На листе есть брак: лишние карточки ни к чему не подходят, и с каждым листом их больше.',
+    en:'Each triple is one number written three ways. Take one card of each colour. Each sheet hides misprints that match nothing, and every new sheet has more of them.'},
+  original:{id:'fdp',ru:'Дробь, десятичная, проценты',en:'Fraction, decimal, percent',hint:{ru:'3/4 = 0,75 = 75%',en:'3/4 = 0.75 = 75%'}},
+  play:{ru:'Собирать',en:'Match'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="triples"><\/script>')</script>
+</body>
+</html>

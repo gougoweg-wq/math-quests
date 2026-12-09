@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Колода X</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%) scale(var(--s,1))}
+#bg{position:absolute;inset:0;background:radial-gradient(rgba(255,72,176,.16) 28%,transparent 31%) 0 0/10px 10px}
+#bg::after{content:"";position:absolute;left:0;right:0;top:452px;bottom:0;background:var(--paper-2);border-top:3px solid var(--ink)}
+#hud{position:absolute;right:20px;top:14px;display:flex;gap:10px}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#story{position:absolute;left:24px;top:72px;width:420px;height:360px;background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);box-shadow:6px 7px 0 var(--blue);padding:16px 18px;display:flex;flex-direction:column;gap:10px;transform:rotate(-.8deg)}
+#story .kind{font:800 13px/1 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+#story .txt{font:600 19px/1.38 var(--body)}
+#story .letx{font:400 18px/1.2 var(--display);background:var(--yellow);border:2px solid var(--ink);border-radius:6px;padding:6px 10px;align-self:flex-start}
+#story .q{margin-top:auto;font:800 17px/1.3 var(--body);color:var(--blue)}
+#mon{position:absolute;left:470px;top:58px;width:330px;height:390px}
+#mon svg{position:absolute;left:35px;top:40px;width:260px;height:240px;transition:transform .2s var(--ease-pop)}
+#mon .name{position:absolute;left:0;right:0;top:288px;text-align:center;font:400 24px/1 var(--display);text-shadow:var(--misreg)}
+#mon .hp{position:absolute;left:45px;right:45px;top:322px;height:20px;border:3px solid var(--ink);border-radius:6px;background:var(--paper);display:flex;gap:3px;padding:2px}
+#mon .hp i{flex:1;background:var(--pink);border-radius:2px}#mon .hp i.off{background:transparent}
+.shield{position:absolute;width:118px;height:84px;border:3px solid var(--ink);border-radius:50% 50% 46% 46%/34% 34% 66% 66%;background:var(--paper);display:grid;place-items:center;
+  font:400 30px/1 var(--display);text-shadow:var(--misreg);box-shadow:4px 5px 0 var(--ink);transition:transform .2s}
+.shield.k0{background:#BFD6E6}.shield.k1{background:#FFD0EA}.shield.k2{background:#FFF59A}
+.shield.broke{animation:brk .5s forwards}@keyframes brk{30%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(.2) rotate(-40deg) translateY(60px);opacity:0}}
+#steps{position:absolute;left:830px;top:72px;width:426px;height:360px;display:flex;flex-direction:column;gap:8px}
+.step{display:flex;align-items:center;gap:10px;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:8px 12px;min-height:48px;font:700 16px/1.2 var(--body)}
+.step b{margin-left:auto;font:400 20px/1 var(--display);white-space:nowrap}
+.step.now{background:var(--yellow);box-shadow:4px 4px 0 var(--ink);transform:translateX(-6px)}
+.step.done{background:#C5EBD5}.step.todo{color:var(--muted);border-style:dashed}
+#hand{position:absolute;left:0;right:0;top:478px;height:220px;display:flex;justify-content:center;gap:18px}
+.card{appearance:none;margin:0;padding:0;width:210px;height:200px;border:3px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:5px 6px 0 var(--ink);transform:rotate(var(--rot,0deg));transition:transform .15s var(--ease-out);font-family:var(--display)}
+.card:hover,.card:focus-visible{transform:rotate(0deg) translateY(-14px)}
+.card:focus-visible{outline:4px solid var(--pink);outline-offset:3px}
+.card .band{flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font:800 13px/1 var(--body);letter-spacing:.07em;text-transform:uppercase;
+  background:var(--blue) radial-gradient(rgba(31,29,36,.22) 28%,transparent 31%) 0 0/6px 6px;color:var(--paper);border-bottom:3px solid var(--ink)}
+.card .band i{font-style:normal;background:var(--paper);color:var(--ink);border-radius:50%;width:22px;height:22px;display:grid;place-items:center}
+.card .ex{flex:1;display:grid;place-items:center;padding:6px 10px;text-align:center;line-height:1.08;text-shadow:var(--misreg);overflow:hidden}
+.card.burn{pointer-events:none}
+#deck{position:absolute;left:28px;top:520px;width:110px;height:150px;border:3px solid var(--ink);border-radius:var(--r);background:var(--pink) radial-gradient(rgba(31,29,36,.25) 28%,transparent 31%) 0 0/7px 7px;
+  box-shadow:4px 4px 0 var(--ink),8px 8px 0 var(--paper),10px 10px 0 var(--ink);display:grid;place-items:center;font:400 34px/1 var(--display);color:var(--ink)}
+#deck small{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font:800 13px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="koloda"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="hud"><div class="box"><span id="lblMon"></span><b id="monN">1/4</b></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="story"></div>
+  <div id="mon"><svg viewBox="0 0 260 240" id="monArt"></svg><div class="name" id="monName"></div><div class="hp" id="hp"></div></div>
+  <div id="steps"></div>
+  <div id="deck"><span id="deckN">0</span><small id="lblDeck"></small></div>
+  <div id="hand"></div>
+</div>
+</div>
+<script>
+/* Колода X. 4 монстра за раунд, от слабого к сильному. Карта в руке = выражение.
+   Тема урока: монстр = текстовая задача. Удары по шагам: записать каждую фразу выражением, выбрать уравнение, добить значением x.
+   Остальные темы: у монстра 3 щита с числами, карта-пример бьёт щит со своим значением. Ошибка: монстр бьёт тебя (очки), карта сгорает. */
+(function(){
+var T=MQ.t, G=MQ.Gen, R=G.R, pick=G.pick, shuffle=G.shuffle, M='−', EN=MQ.L==='en';
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6';
+var stage=document.getElementById('stage'),handEl=document.getElementById('hand'),stepsEl=document.getElementById('steps'),storyEl=document.getElementById('story');
+document.getElementById('lblMon').textContent=T('Монстр','Monster');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+document.getElementById('lblDeck').textContent=T('Колода','Deck');
+function fit(){stage.style.setProperty('--s',Math.min(innerWidth/1280,innerHeight/720))}
+addEventListener('resize',fit);fit();
+
+// ---------- задачи урока (RU и EN) ----------
+var NAMES=EN?['Noah','Ari','Dani','Ronnie','Tali','Leah']:['Ноа','Ари','Дани','Рони','Тали','Лиа'];
+function two(){var a=pick(NAMES),b=pick(NAMES);while(b===a)b=pick(NAMES);return [a,b]}
+function raz(k){return k<=4?'раза':'раз'}
+function pl(n,a,b,c){var m=n%100,d=n%10;return n+' '+(m>10&&m<20?c:d===1?a:d>=2&&d<=4?b:c)}
+function dec(v){var s=String(v);return EN?s:s.replace('.',',')}
+function cur(n){return EN?'£'+n:n+' ₪'}
+var CASES={
+sum3:function(){var n=R(11,40),S=3*n+3;return {kind:T('Числа подряд','Numbers in a row'),text:T('Три числа идут подряд, их сумма равна '+S+'.','Three numbers in a row add up to '+S+'.'),letX:T('первое число','the first number'),root:n,frame:'▢ + ▢ + ▢ = ▢',
+  phr:[[T('первое число','the first number'),'x'],[T('следующее за ним','the next one'),'x + 1'],[T('третье число','the third one'),'x + 2'],[T('их сумма','their sum'),''+S]],traps:['2x','x + 3','3x','x − 1']}},
+more:function(){var n=two(),A=n[0],B=n[1],a=R(12,40),d=R(3,15),S=2*a+d;return {kind:T('На больше','More than'),text:T('У '+A+' и '+B+' вместе '+pl(S,'монета','монеты','монет')+'. У '+B+' на '+pl(d,'монету','монеты','монет')+' больше, чем у '+A+'.',A+' and '+B+' have '+S+' coins altogether. '+B+' has '+d+' more coins than '+A+'.'),
+  letX:T('монеты '+A,A+'’s coins'),root:a,frame:'▢ + ▢ = ▢',phr:[[T('монеты '+A,A+'’s coins'),'x'],[T('у '+B+' на '+d+' больше',B+' has '+d+' more'),'x + '+d],[T('вместе','altogether'),''+S]],traps:[d+'x','x − '+d,S+' + x',''+d]}},
+times:function(){var n=two(),A=n[0],B=n[1],a=R(6,20),k=R(3,6),S=a*(k+1);return {kind:T('Во сколько раз','Times as many'),text:T('У '+A+' и '+B+' вместе '+pl(S,'наклейка','наклейки','наклеек')+'. У '+A+' в '+k+' '+raz(k)+' больше, чем у '+B+'.',A+' and '+B+' have '+S+' stickers altogether. '+A+' has '+k+' times as many as '+B+'.'),
+  letX:T('наклейки '+B,B+'’s stickers'),root:a,frame:'▢ + ▢ = ▢',phr:[[T('наклейки '+B,B+'’s stickers'),'x'],[T('у '+A+' в '+k+' '+raz(k)+' больше',A+' has '+k+' times as many'),k+'x'],[T('вместе','altogether'),''+S]],traps:['x + '+k,'x/'+k,S+'x',''+k]}},
+rect:function(){var w=R(4,20),d=R(2,9),P=2*(2*w+d);return {kind:T('Периметр','Perimeter'),text:T('Длина прямоугольника на '+d+' см больше ширины. Периметр равен '+P+' см.','A rectangle is '+d+' cm longer than it is wide. Its perimeter is '+P+' cm.'),letX:T('ширина','the width'),root:w,frame:'2(▢ + ▢) = ▢',
+  phr:[[T('ширина','the width'),'x'],[T('длина на '+d+' больше','the length, '+d+' more'),'x + '+d],[T('периметр','the perimeter'),''+P]],traps:[d+'x','x − '+d,'2x',P+'x']}},
+price:function(){var p=pick([10,20,25,50]),o=20*R(5,30),P=o*(100+p)/100,q=dec(p/100);return {kind:T('Проценты: рост','Percent: price rise'),text:T('Кроссовки подорожали на '+p+'% и теперь стоят '+cur(P)+'.','Trainers went up by '+p+'% and now cost '+cur(P)+'.'),letX:T('старая цена','the old price'),root:o,frame:'▢ + ▢ = ▢',
+  phr:[[T('старая цена','the old price'),'x'],[T('прибавка '+p+'%','the '+p+'% rise'),q+'x'],[T('новая цена','the new price'),''+P]],traps:[p+'x','x + '+p,'x/'+p,q]}},
+sale:function(){var p=pick([10,20,25,50]),o=20*R(5,30),P=o*(100-p)/100,q=dec(p/100);return {kind:T('Проценты: скидка','Percent: sale'),text:T('На куртку скидка '+p+'%. Со скидкой она стоит '+cur(P)+'.','A jacket is '+p+'% off. In the sale it costs '+cur(P)+'.'),letX:T('цена без скидки','the full price'),root:o,frame:'▢ − ▢ = ▢',
+  phr:[[T('цена без скидки','the full price'),'x'],[T('скидка '+p+'%','the '+p+'% discount'),q+'x'],[T('цена со скидкой','the sale price'),''+P]],traps:[p+'x','x − '+p,'x/'+p,q]}},
+give:function(){var n=two(),A=n[0],B=n[1],g=R(6,25);return {kind:T('Было и стало','Before and after'),text:T('У '+A+' в 3 раза больше карточек, чем у '+B+'. Если '+A+' передаст '+B+' '+pl(g,'карточку','карточки','карточек')+', у них станет поровну.',A+' has 3 times as many cards as '+B+'. If '+A+' gives '+B+' '+g+' cards, they will have the same number.'),
+  letX:T('карточки '+B+' сейчас',B+'’s cards now'),root:g,frame:'▢ = ▢',phr:[[T('у '+A+' станет',A+' will have'),'3x − '+g],[T('у '+B+' станет',B+' will have'),'x + '+g]],traps:['3x + '+g,'x − '+g,'3(x − '+g+')',g+'x']}},
+book:function(){var m=R(2,12),N=7*m;return {kind:T('Дроби','Fractions'),text:T('В первый день Тали прочитала треть книги, во второй четверть. Всего прочитано '+pl(N,'страница','страницы','страниц')+'.','On day one Tali read a third of a book, on day two a quarter of it. That is '+N+' pages altogether.'),letX:T('страницы всей книги','pages in the whole book'),root:12*m,frame:'▢ + ▢ = ▢',
+  phr:[[T('треть книги','a third of the book'),'x/3'],[T('четверть книги','a quarter of the book'),'x/4'],[T('прочитано','pages read'),''+N]],traps:['3x','4x','x − 3','x + 4']}},
+money:function(){var m=R(12,30),s=R(5,15),r=2*m-s;return {kind:T('Было и осталось','Spent and left'),text:T('Тали потратила треть денег на книгу и ещё '+cur(s)+' на сок. Осталось '+cur(r)+'.','Tali spent a third of her money on a book and '+cur(s)+' on juice. She has '+cur(r)+' left.'),letX:T('деньги сначала','her money at the start'),root:3*m,frame:'▢ − ▢ − ▢ = ▢',
+  phr:[[T('деньги сначала','money at the start'),'x'],[T('на книгу','spent on the book'),'x/3'],[T('на сок','spent on juice'),''+s],[T('осталось','left'),''+r]],traps:['3x',s+'x','x + '+s,'x − 3']}},
+tickets:function(){var a=R(2,5),b=R(2,4),d=5*R(1,3),p=5*R(6,14),S=a*p+b*(p-d);return {kind:T('Покупка','Shopping'),text:T('Купили '+a+' взрослых и '+b+' детских билета на '+cur(S)+'. Детский на '+cur(d)+' дешевле взрослого.','A family bought '+a+' adult and '+b+' child tickets for '+cur(S)+'. A child ticket is '+cur(d)+' cheaper than an adult one.'),letX:T('цена взрослого билета','the adult ticket price'),root:p,frame:'▢ + ▢ = ▢',
+  phr:[[T('взрослые билеты','the adult tickets'),a+'x'],[T('детские билеты','the child tickets'),b+'(x − '+d+')'],[T('вся покупка','the whole bill'),''+S]],traps:[b+'x − '+d,b+'(x + '+d+')',a+'(x − '+d+')',b+'x']}},
+speed:function(){var a=R(2,3),b=R(2,4),v=R(30,70),d=10*R(1,2),S=a*v+b*(v+d);return {kind:T('Движение','Speed'),text:T('Поезд ехал '+a+' ч с одной скоростью, потом '+b+' ч на '+d+' км/ч быстрее. Всего он проехал '+S+' км.','A train went at one speed for '+a+' hours, then '+d+' km/h faster for '+b+' hours. It covered '+S+' km in total.'),letX:T('скорость сначала','the first speed (km/h)'),root:v,frame:'▢ + ▢ = ▢',
+  phr:[[T('путь сначала','first part of the trip'),a+'x'],[T('путь потом','second part'),b+'(x + '+d+')'],[T('весь путь','the whole trip'),''+S]],traps:[b+'x + '+d,'x + '+a,a+'(x + '+d+')',b+'(x − '+d+')']}},
+age:function(){var b=R(7,12),t=R(3,8),a=3*b+2*t;return {kind:T('Возраст','Ages'),text:T('Папе '+pl(a,'год','года','лет')+', сыну '+b+'. Через сколько лет папа будет старше сына ровно в 3 раза?','Dad is '+a+' and his son is '+b+'. In how many years will Dad be exactly 3 times as old as his son?'),letX:T('сколько лет пройдёт','the number of years'),root:t,frame:'▢ = 3(▢)',
+  phr:[[T('папа через x лет','Dad in x years'),a+' + x'],[T('сын через x лет','the son in x years'),b+' + x']],traps:[a+'x',b+'x',a+' − x',b+' − x']}}
+};
+var ORDER=['more','times','sum3','rect','give','sale','price','book','money','tickets','speed','age']; // от простого к сложному
+var FRAMES={2:['▢ = ▢','▢ + ▢ = 0','▢ = 2(▢)','▢ = 3(▢)','3(▢) = ▢'],3:['▢ + ▢ = ▢','▢ − ▢ = ▢','▢ = ▢ + ▢','▢ · ▢ = ▢','2(▢ + ▢) = ▢'],4:['▢ + ▢ + ▢ = ▢','▢ − ▢ − ▢ = ▢','▢ + ▢ − ▢ = ▢','▢ − ▢ + ▢ = ▢']};
+function compile(s){s=s.replace(/−/g,'-').replace(/·/g,'*').replace(/,/g,'.').replace(/\s/g,'');var i=0;
+  function expr(){var f=term();while(s[i]==='+'||s[i]==='-'){var o=s[i++],a=f,b=term();f=o==='+'?(function(a,b){return function(x){return a(x)+b(x)}})(a,b):(function(a,b){return function(x){return a(x)-b(x)}})(a,b)}return f}
+  function term(){var f=fac();for(;;){var c=s[i];if(c==='*'||c==='/'){i++;var a=f,b=fac();f=c==='*'?(function(a,b){return function(x){return a(x)*b(x)}})(a,b):(function(a,b){return function(x){return a(x)/b(x)}})(a,b)}else if(c==='x'||c==='('){var a2=f,b2=fac();f=(function(a,b){return function(x){return a(x)*b(x)}})(a2,b2)}else return f}}
+  function fac(){if(s[i]==='x'){i++;return function(x){return x}}if(s[i]==='('){i++;var f=expr();i++;return f}var m=s.slice(i).match(/^\d+(\.\d+)?/);i+=m[0].length;var v=+m[0];return function(){return v}}
+  return expr()}
+function sides(eq){return eq.split('=').map(compile)}
+function rootOf(eq){var sd=sides(eq),d=function(x){return sd[0](x)-sd[1](x)},y0=d(1),y1=d(2),y2=d(3);if(Math.abs(y2-2*y1+y0)>1e-9)return NaN;var a=y1-y0;return Math.abs(a)<1e-9?NaN:-(y0-a)/a}
+function fillF(f,ts){var i=0;return f.replace(/▢/g,function(){return ts[i++]})}
+
+// ---------- монстры ----------
+var MONS=[{ru:'Слизь Плюс',en:'Plus Slime'},{ru:'Минусовая мышь',en:'Minus Bat'},{ru:'Паук Равенства',en:'Equals Spider'},{ru:'Король Икс',en:'King X'}];
+function monSVG(k,mood){
+  var eyes=mood===2?'<path d="M96 96 l18 10 M164 96 l-18 10" stroke="'+INK+'" stroke-width="5"/>':'',ey=mood===1?'<path d="M98 104 q10 -10 20 0 M142 104 q10 -10 20 0" stroke="'+INK+'" stroke-width="5" fill="none"/>':'<circle cx="108" cy="108" r="13" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="4"/><circle cx="152" cy="108" r="13" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="4"/><circle cx="110" cy="110" r="5" fill="'+INK+'"/><circle cx="150" cy="110" r="5" fill="'+INK+'"/>';
+  var mouth='<path d="M106 150 q24 '+(mood===1?-10:18)+' 48 0" stroke="'+INK+'" stroke-width="5" fill="none"/><path d="M114 154 l5 9 l5 -8 M136 154 l5 9 l5 -8" stroke="'+INK+'" stroke-width="3" fill="'+PAPER+'"/>';
+  var body;
+  if(k===0)body='<g style="mix-blend-mode:multiply"><path d="M30 210 C20 120 70 50 130 50 C190 50 240 120 230 210 C200 224 170 200 150 216 C130 230 110 204 88 218 C64 230 44 214 30 210Z" fill="'+YEL+'"/><path d="M40 212 C34 140 80 70 134 66 C186 66 226 130 222 206Z" fill="'+BLUE+'" opacity=".55" transform="translate(6 6)"/></g><path d="M30 210 C20 120 70 50 130 50 C190 50 240 120 230 210 C200 224 170 200 150 216 C130 230 110 204 88 218 C64 230 44 214 30 210Z" fill="none" stroke="'+INK+'" stroke-width="5"/><text x="130" y="200" text-anchor="middle" font-family="Dela Gothic One" font-size="38" fill="'+INK+'">+</text>';
+  else if(k===1)body='<g style="mix-blend-mode:multiply"><path d="M120 120 L10 70 L40 130 L20 170 L90 150Z M140 120 L250 70 L220 130 L240 170 L170 150Z" fill="'+BLUE+'"/><circle cx="130" cy="130" r="70" fill="'+PINK+'"/></g><path d="M120 120 L10 70 L40 130 L20 170 L90 150 M140 120 L250 70 L220 130 L240 170 L170 150" fill="none" stroke="'+INK+'" stroke-width="5" stroke-linejoin="round"/><circle cx="130" cy="130" r="70" fill="none" stroke="'+INK+'" stroke-width="5"/><path d="M92 74 L100 44 L112 66 M168 74 L160 44 L148 66" fill="'+PINK+'" stroke="'+INK+'" stroke-width="5"/><text x="130" y="200" text-anchor="middle" font-family="Dela Gothic One" font-size="30" fill="'+INK+'">−</text>';
+  else if(k===2){var legs='';for(var i=0;i<4;i++){legs+='<path d="M'+(100-i*4)+' '+(120+i*14)+' Q'+(40-i*6)+' '+(80+i*30)+' '+(14+i*4)+' '+(150+i*22)+'" stroke="'+INK+'" stroke-width="6" fill="none"/><path d="M'+(160+i*4)+' '+(120+i*14)+' Q'+(220+i*6)+' '+(80+i*30)+' '+(246-i*4)+' '+(150+i*22)+'" stroke="'+INK+'" stroke-width="6" fill="none"/>'}
+    body=legs+'<g style="mix-blend-mode:multiply"><ellipse cx="130" cy="128" rx="78" ry="70" fill="'+BLUE+'"/><ellipse cx="136" cy="134" rx="70" ry="60" fill="'+YEL+'" opacity=".6"/></g><ellipse cx="130" cy="128" rx="78" ry="70" fill="none" stroke="'+INK+'" stroke-width="5"/><text x="130" y="198" text-anchor="middle" font-family="Dela Gothic One" font-size="34" fill="'+INK+'">=</text>'}
+  else body='<g style="mix-blend-mode:multiply"><rect x="44" y="64" width="172" height="164" rx="30" fill="'+PINK+'"/><path d="M60 70 L72 22 L102 52 L130 14 L158 52 L188 22 L200 70Z" fill="'+YEL+'"/><rect x="52" y="74" width="160" height="150" rx="26" fill="'+BLUE+'" opacity=".35" transform="translate(6 6)"/></g><rect x="44" y="64" width="172" height="164" rx="30" fill="none" stroke="'+INK+'" stroke-width="5"/><path d="M60 70 L72 22 L102 52 L130 14 L158 52 L188 22 L200 70Z" fill="none" stroke="'+INK+'" stroke-width="5" stroke-linejoin="round"/><text x="130" y="212" text-anchor="middle" font-family="Dela Gothic One" font-size="40" fill="'+INK+'">x</text>';
+  return body+eyes+ey+mouth;
+}
+
+// ---------- состояние ----------
+var topic='story',level=0,mi=0,score=0,steps=0,clean=0,busy=false,over=true,F=null,hand=[],deck=[],shields=[];
+function bump(cls){var s=document.getElementById('monArt');s.animate(cls==='hit'?[{transform:'none'},{transform:'scale(.86,1.08) rotate(-6deg)'},{transform:'none'}]:[{transform:'none'},{transform:'scale(1.18) translateY(30px)'},{transform:'none'}],{duration:320})}
+function setMon(mood){document.getElementById('monArt').innerHTML=monSVG(mi,mood||0);document.getElementById('monName').textContent=MQ.tt(MONS[mi])}
+function hpBar(total,left){var h='';for(var i=0;i<total;i++)h+='<i class="'+(i<left?'':'off')+'"></i>';document.getElementById('hp').innerHTML=h}
+
+function startRound(t,l){topic=t;level=l;mi=0;score=0;steps=0;clean=0;over=false;document.getElementById('score').textContent=0;startMonster()}
+function startMonster(){
+  busy=false;document.getElementById('monN').textContent=(mi+1)+'/4';setMon(0);
+  stepsEl.innerHTML='';document.querySelectorAll('.shield').forEach(function(s){s.remove()});
+  if(topic==='story')storyMonster();else genMonster();
+  var m=document.getElementById('mon');m.animate([{transform:'translateY(-40px) scale(.7)',opacity:0},{transform:'none',opacity:1}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});
+}
+// ---------- задача урока ----------
+function storyMonster(){
+  var win=[[0,6],[3,10],[6,12]][level],a=win[0],b=win[1],seg=(b-a)/4,lo=Math.floor(a+mi*seg),hi=Math.max(lo+1,Math.ceil(a+(mi+1)*seg)); // монстры крепнут к концу
+  var c=CASES[ORDER[R(lo,hi-1)]]();
+  F={c:c,i:0,phase:'cards',placed:[],total:c.phr.length+2};
+  storyEl.innerHTML='<span class="kind">'+MQ.esc(c.kind)+'</span><div class="txt">'+MQ.esc(c.text)+'</div><span class="letx">x = '+MQ.esc(c.letX)+'</span><div class="q" id="sq"></div>';
+  storyEl.style.display='';deal();
+}
+function stepRows(){
+  var c=F.c,h='';
+  c.phr.forEach(function(p,k){var st=k<F.i||F.phase!=='cards'?'done':k===F.i&&F.phase==='cards'?'now':'todo';h+='<div class="step '+st+'">'+MQ.esc(p[0])+'<b>'+(st==='done'?MQ.fmt(p[1]):'?')+'</b></div>'});
+  var eq=fillF(c.frame,c.phr.map(function(p){return p[1]}));
+  h+='<div class="step '+(F.phase==='frame'?'now':F.phase==='fin'?'done':'todo')+'">'+T('Уравнение','Equation')+'<b>'+(F.phase==='fin'?MQ.esc(eq):'?')+'</b></div>';
+  h+='<div class="step '+(F.phase==='fin'?'now':'todo')+'">'+T('Добить: x = ?','Finish it: x = ?')+'</div>';
+  stepsEl.innerHTML=h;
+}
+function deal(){
+  var c=F.c,opts,right,band;
+  if(F.phase==='cards'){right=c.phr[F.i][1];var others=[];c.traps.concat(c.phr.map(function(p){return p[1]})).forEach(function(t){if(t!==right&&others.indexOf(t)<0)others.push(t)});
+    opts=[right].concat(shuffle(others).slice(0,3));band=T('Выражение','Expression');
+    document.getElementById('sq').textContent=T('Как записать «'+c.phr[F.i][0]+'»?','How do you write “'+c.phr[F.i][0]+'”?');}
+  else if(F.phase==='frame'){var ts=c.phr.map(function(p){return p[1]});right=fillF(c.frame,ts);
+    var bad=shuffle(FRAMES[ts.length].filter(function(f){return f!==c.frame&&!(Math.abs(rootOf(fillF(f,ts))-c.root)<1e-6)})).slice(0,2).map(function(f){return fillF(f,ts)});
+    opts=[right].concat(bad);band=T('Уравнение','Equation');document.getElementById('sq').textContent=T('Какое уравнение подходит к задаче?','Which equation fits the story?');}
+  else{var r=c.root,set=[r],cand=shuffle([r+1,r-1,r+2,r*2,r+10,r-10,Math.round(r/2)]);cand.forEach(function(v){if(v>0&&set.indexOf(v)<0&&set.length<4)set.push(v)});
+    right='x = '+r;opts=set.map(function(v){return 'x = '+v});band=T('Ответ','Answer');document.getElementById('sq').textContent=T('Реши уравнение и добей монстра.','Solve the equation to finish the monster.');}
+  F.right=right;hand=shuffle(opts).map(function(t){return {text:t,band:band}});
+  hpBar(F.total,F.total-(F.phase==='cards'?F.i:F.phase==='frame'?F.c.phr.length:F.c.phr.length+1));
+  stepRows();drawHand();document.getElementById('deckN').textContent='∞';
+}
+function storyPlay(k){
+  var card=hand[k],c=F.c,el=handEl.children[k];steps++;
+  if(card.text===F.right){
+    hitFx(el,document.querySelector('.step.now'));clean+=card.first===false?0:1;
+    setTimeout(function(){
+      if(F.phase==='cards'){F.i++;if(F.i>=c.phr.length)F.phase='frame';deal()}
+      else if(F.phase==='frame'){F.phase='fin';deal()}
+      else{hpBar(F.total,0);defeat()}
+    },380);
+  }else{
+    var ex;
+    if(F.phase==='cards')ex=T('«'+c.phr[F.i][0]+'» записывается как '+c.phr[F.i][1],'“'+c.phr[F.i][0]+'” is written as '+c.phr[F.i][1]);
+    else if(F.phase==='frame'){var ts=c.phr.map(function(p){return p[1]}),sd=sides(card.text),x=c.root;ex=T('При x = '+x+' здесь '+fmtV(sd[0](x))+' ≠ '+fmtV(sd[1](x))+'. Части задачи стоят так: '+F.right,'With x = '+x+' this gives '+fmtV(sd[0](x))+' ≠ '+fmtV(sd[1](x))+'. The story fits '+F.right)}
+    else{var sd2=sides(fillF(c.frame,c.phr.map(function(p){return p[1]}))),v=+card.text.split('= ')[1];ex=T('Проверь: при x = '+v+' слева '+fmtV(sd2[0](v))+', справа '+fmtV(sd2[1](v))+'. Верно x = '+c.root,'Check: with x = '+v+' the left side is '+fmtV(sd2[0](v))+', the right side '+fmtV(sd2[1](v))+'. It is x = '+c.root)}
+    missFx(el,F.right,ex);hand.forEach(function(h){h.first=false});
+  }
+}
+function fmtV(v){return dec(Math.round(v*100)/100)}
+
+// ---------- остальные темы: щиты с числами ----------
+function mk(){var p=MQ.make(topic,level);if(p.unit==='%'&&EN)p.q=p.q.replace(/^What % of (\S+) is (\S+)\?$/,'$1 is what % of $2?');return p}
+function genMonster(){
+  storyEl.style.display='';
+  storyEl.innerHTML='<span class="kind">'+MQ.esc(MQ.topicLabel(topic))+'</span><div class="txt">'+T('У монстра три щита с числами. Карта бьёт щит, если её пример равен числу на щите. Карта без своего щита сгорит, и монстр ударит в ответ.','The monster has three shields with numbers. A card breaks a shield when its problem equals that number. A card with no matching shield burns, and the monster hits back.')+'</div><div class="q" id="sq">'+T('Посчитай карты в руке и ударь','Work out your cards and strike')+'</div>';
+  var ps=[],g=0;while(ps.length<3&&g++<200){var p=mk();if(ps.some(function(q){return Math.abs(q.a-p.a)<1e-9||q.q===p.q}))continue;ps.push(p)}
+  var nd=[1,2,2,3][mi],dec2=[],g2=0; // ложных карт больше, и они ближе к щитам у сильных монстров
+  while(dec2.length<nd&&g2++<300){var cands=[];for(var j=0;j<8;j++){var q=mk();if(!ps.concat(dec2).some(function(o){return Math.abs(o.a-q.a)<1e-9||o.q===q.q}))cands.push(q)}
+    if(!cands.length)continue;cands.sort(function(a,b){return near(a)-near(b)});dec2.push(mi>=2?cands[0]:pick(cands))}
+  function near(q){return Math.min.apply(null,ps.map(function(p){return Math.abs(p.a-q.a)}))}
+  shields=ps.map(function(p,k){return {val:p.a,label:(topic==='eq'?'x = ':'')+p.ans+(p.unit==='%'?'%':''),alive:true,k:k}});
+  shields.forEach(function(s,k){var d=document.createElement('div');d.className='shield k'+k;d.innerHTML=MQ.fmt(s.label);if(s.label.length>5)d.style.fontSize='22px';document.getElementById('mon').appendChild(d);s.el=d});
+  shields.forEach(function(s,k){s.el.style.left=[ -10,220,105][k]+'px';s.el.style.top=[60,60,200][k]+'px'});
+  deck=shuffle(ps.concat(dec2).map(function(p){return {text:p.q,p:p,band:T('Пример','Problem')}}));
+  hand=[];while(hand.length<4&&deck.length)hand.push(deck.shift());ensure();
+  stepsEl.innerHTML='<div class="step todo">'+T('Карты с примерами: посчитай значение каждой','Problem cards: work out each value')+'</div><div class="step todo">'+T('Ложных карт: ','Decoy cards: ')+nd+'</div>';
+  hpBar(3,3);drawHand();
+}
+function matching(c){return shields.some(function(s){return s.alive&&Math.abs(s.val-c.p.a)<1e-9})}
+function ensure(){ // в руке всегда есть хотя бы одна подходящая карта
+  if(hand.some(matching))return;var j=deck.findIndex(matching);if(j<0)return;var c=deck.splice(j,1)[0];
+  var d=hand.findIndex(function(h){return !matching(h)});if(d>=0){deck.push(hand[d]);hand[d]=c}else hand.push(c);
+}
+function genPlay(k){
+  var card=hand[k],el=handEl.children[k],s=shields.find(function(s){return s.alive&&Math.abs(s.val-card.p.a)<1e-9});steps++;
+  if(s){hitFx(el,s.el);if(card.first!==false)clean++;s.alive=false;setTimeout(function(){s.el.classList.add('broke')},250);
+    var left=shields.filter(function(x){return x.alive}).length;hpBar(3,left);
+    setTimeout(function(){hand.splice(k,1);if(deck.length)hand.splice(k,0,deck.shift());ensure();if(!left)defeat();else drawHand()},400)}
+  else{missFx(el,card.p.ans+(card.p.unit==='%'?'%':''),card.p.explain+T('. Такого щита нет.','. No shield has that number.'));
+    setTimeout(function(){hand.splice(k,1);if(deck.length)hand.splice(k,0,deck.shift());ensure();drawHand()},650)}
+}
+
+// ---------- общие эффекты ----------
+function drawHand(){
+  handEl.innerHTML='';busy=false;
+  hand.forEach(function(c,k){var b=document.createElement('button');b.type='button';b.className='card';b.style.setProperty('--rot',((k-(hand.length-1)/2)*2.5)+'deg');
+    b.innerHTML='<span class="band">'+MQ.esc(c.band)+'<i>'+(k+1)+'</i></span><span class="ex"><span>'+MQ.fmt(c.text)+'</span></span>';b.onclick=function(){play(k)};handEl.appendChild(b);
+    var e=b.querySelector('.ex'),fs=c.text.length<=5?52:c.text.length<=10?38:c.text.length<=16?28:21;e.style.fontSize=fs+'px';e.style.whiteSpace=c.text.length>16?'normal':'nowrap';
+    for(var g=0;g<14&&(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1);g++){fs*=.9;e.style.fontSize=fs+'px'}
+    b.animate([{transform:'translateY(120px) rotate(10deg)',opacity:0},{transform:'rotate(var(--rot))',opacity:1}],{duration:360,delay:k*60,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});
+  });
+  document.getElementById('deckN').textContent=topic==='story'?'∞':deck.length;
+}
+function play(k){if(busy||over||MQ.paused||!hand[k])return;busy=true;if(topic==='story')storyPlay(k);else genPlay(k)}
+function center(el){var r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
+function hitFx(el,target){
+  var a=center(el),b=center(target||document.getElementById('monArt')),s=parseFloat(getComputedStyle(stage).getPropertyValue('--s'))||1;
+  el.animate([{transform:'none'},{transform:'translate('+(b.x-a.x)/s+'px,'+(b.y-a.y)/s+'px) scale(.4) rotate(20deg)',opacity:.6}],{duration:300,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'});
+  setTimeout(function(){var r=MQ.good(b.x,b.y,{points:10});score+=r.points;document.getElementById('score').textContent=score;MQ.hitstop(70);MQ.sfx('thud');bump('hit');setMon(2);setTimeout(function(){setMon(0)},420)},300);
+}
+function missFx(el,ans,ex){
+  var m=center(document.getElementById('monArt'));bump('strike');setMon(1);
+  el.classList.add('burn');el.animate([{transform:'none',filter:'none'},{transform:'translateY(30px) rotate(-8deg) scale(.9)',opacity:.25}],{duration:500,fill:'forwards'});
+  MQ.bad(m.x,m.y,{answer:ans,explain:ex,ms:4200});score=Math.max(0,score-5);document.getElementById('score').textContent=score;
+  if(topic==='story'){var i=hand.indexOf(hand.find(function(h,j){return handEl.children[j]===el}));setTimeout(function(){setMon(0);busy=false},500);hand[i].dead=true;el.disabled=true}
+  else setTimeout(function(){setMon(0)},500);
+}
+function defeat(){
+  busy=true;var art=document.getElementById('monArt'),c=center(art);
+  art.animate([{transform:'none'},{transform:'scale(1.2,.6) translateY(80px)',opacity:0}],{duration:600,fill:'forwards'});
+  MQ.burst(c.x,c.y,50);MQ.sfx('combo');MQ.callout(T('Повержен!','Defeated!'));handEl.innerHTML='';
+  setTimeout(function(){art.getAnimations().forEach(function(a){a.cancel()});mi++;if(mi>=4){over=true;MQ.result({correct:clean,total:steps,score:score,title:T('Король Икс повержен','King X is beaten')});return}startMonster()},1300);
+}
+addEventListener('keydown',function(e){if(over||busy)return;var k=+e.key;if(k>=1&&k<=hand.length){play(k-1);e.preventDefault()}});
+MQ.autoplay=function(){
+  if(busy||over)return;var k;
+  if(topic==='story')k=hand.findIndex(function(h){return h.text===F.right});else k=hand.findIndex(matching);
+  if(k>=0)play(k);
+};
+MQ.menu({
+  title:{ru:'Колода X',en:'Deck X'},
+  intro:{ru:'Четыре монстра, каждый сильнее предыдущего. Бей их картами-выражениями. Неверная карта сгорает, и монстр бьёт в ответ, но бой не кончается.',en:'Four monsters, each tougher than the last. Fight them with expression cards. A wrong card burns and the monster hits back, but the fight goes on.'},
+  original:{id:'story',ru:'Уравнение по задаче',en:'Word problem to equation',hint:{ru:'на 5 больше → x + 5',en:'5 more → x + 5'}},
+  play:{ru:'В бой',en:'Fight'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="koloda"><\/script>')</script>
+</body>
+</html>
