@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fraction Keeper</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#sign{position:absolute;left:50%;top:max(58px,8vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(28px,5vh,52px)/1.1 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop);max-width:72vw;text-align:center}
+#sign.long{white-space:normal;font-size:clamp(20px,3.4vh,34px);width:max-content}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#sign small{display:block;font:800 clamp(12px,1.7vh,16px)/1.2 var(--body);text-shadow:none;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#pips{display:flex;gap:4px}#pips i{width:13px;height:13px;border-radius:50%;border:2px solid var(--paper)}#pips i.save{background:var(--ok);border-color:var(--ok)}#pips i.goal{background:var(--bad);border-color:var(--bad)}#pips i.now{border-color:var(--pink);background:var(--pink)}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .4s;font:600 15px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;max-width:min(560px,60vw)}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="keeper"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblShots"></span><span id="pips"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="tip"></div>
+</div>
+<script>
+/* Fraction Keeper. Вратарь против пенальти. В четырёх углах ворот висят ответы.
+   1) Прочитай удар: выбери угол с верным ответом (вратарь смещается туда).
+   2) Мяч летит, кольцо сжимается: жми, когда кольцо зелёное, и вратарь ловит мяч намертво.
+   Не успел: вратарь всё равно прыгает и отбивает (меньше очков). Неверный угол: гол, показываем решение. 10 ударов. */
+(function(){
+var T=MQ.t, VW=1280, VH=720, N=10;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), sign=document.getElementById('sign'), tipEl=document.getElementById('tip');
+var sc=1,ox=0,oy=0,dpr=1;
+cv.setAttribute('aria-label',T('Серия пенальти: ворота с четырьмя углами','Penalty shoot-out: a goal with four corners'));
+document.getElementById('lblShots').textContent=T('Удары','Shots');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+tipEl.textContent=T('Кликни угол с ответом (или ← ↑ → ↓ и пробел). Когда мяч летит, жми, пока кольцо зелёное: поймаешь намертво.','Click the corner with the answer (or arrows + Space). While the ball flies, click or press Space when the ring turns green to catch it.');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2}
+addEventListener('resize',resize);resize();
+
+/*GEN*/
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t}return a||1}
+function lcm(a,b){return a/gcd(a,b)*b}
+function F(n,d){if(d<0){n=-n;d=-d}var k=gcd(n,d);return {n:n/k,d:d/k}}
+function fadd(a,b){return F(a.n*b.d+b.n*a.d,a.d*b.d)}
+function fsub(a,b){return F(a.n*b.d-b.n*a.d,a.d*b.d)}
+function fmul(a,b){return F(a.n*b.n,a.d*b.d)}
+function fdiv(a,b){return F(a.n*b.d,a.d*b.n)}
+function val(f){return f.n/f.d}
+function fstr(f){return f.d===1?String(f.n):f.n+'/'+f.d}
+function mstr(f){if(f.d===1)return f.n<0?'−'+(-f.n):String(f.n);var neg=f.n<0,n=Math.abs(f.n),w=Math.floor(n/f.d),r=n-w*f.d;return (neg?'−':'')+(w?w+' '+r+'/'+f.d:r+'/'+f.d)}
+function R(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function pick(a){return a[R(0,a.length-1)]}
+function rf(dens){var d=pick(dens),n;do{n=R(1,d-1)}while(gcd(n,d)>1);return {n:n,d:d}}
+function wf(w,f){return F(w*f.d+f.n,f.d)}
+/* q, ответ-дробь, ошибки [{f,why}], объяснение -> задача с 4 вариантами */
+function finish(q,ans,wrongs,explain,hint){
+  var out=[{s:mstr(ans),v:val(ans)}],why={};
+  function push(f,w){if(out.length>=4||!f||!(f.d>0)||!(val(f)>0)||!isFinite(val(f)))return;var v=val(f),s=mstr(f);if(out.some(function(o){return Math.abs(o.v-v)<1e-9}))return;out.push({s:s,v:v});if(w)why[s]=w}
+  wrongs.forEach(function(w){push(w.f,w.why)});
+  var k=0;while(out.length<4&&k++<200){push(ans.d===1?F(ans.n+R(-4,4),1):F(ans.n+R(-3,3),ans.d+R(0,1)))}
+  return {q:q,a:val(ans),ans:mstr(ans),choices:out.map(function(o){return o.s}),why:why,explain:explain,hint:hint||''};
+}
+function origGen(l,T){
+  var D=[2,3,4,5,6,8,10,12],tries=0;
+  while(tries++<500){
+    var k=l===0?0:l===1?R(1,3):R(4,6),a,b,r,L,A,B,op,w1,w2;
+    if(k===0){ // разные знаменатели, + или −
+      a=rf(D);b=rf(D);if(a.d===b.d)continue;L=lcm(a.d,b.d);if(L>24)continue;
+      var plus=Math.random()<.6;if(!plus&&val(a)<val(b)){var t=a;a=b;b=t}
+      r=plus?fadd(a,b):fsub(a,b);if(r.n<=0||val(r)>=1)continue;
+      A=a.n*L/a.d;B=b.n*L/b.d;op=plus?' + ':' − ';var s=plus?A+B:A-B;
+      return finish(fstr(a)+op+fstr(b),r,[
+        {f:plus?F(a.n+b.n,a.d+b.d):F(Math.abs(a.n-b.n),Math.abs(a.d-b.d)||1),why:plus?T('так сложили и числители, и знаменатели','that adds the tops AND the bottoms'):T('так вычли числители и знаменатели по отдельности','that subtracts tops and bottoms separately')},
+        {f:F(plus?a.n+b.n:Math.abs(a.n-b.n),L),why:T('числители тоже надо было перевести в '+L+'-е доли','the tops must be converted to '+L+'ths too')},
+        {f:F(s+1,L)},{f:F(s,L*2)},{f:F(Math.max(1,s-1),L)}],
+        fstr(a)+' = '+A+'/'+L+', '+fstr(b)+' = '+B+'/'+L+', '+A+op+B+' = '+s+' → '+mstr(r),T('Общий знаменатель '+L,'Common denominator '+L));
+    }
+    if(k===1){ // смешанные числа: сложение
+      a=rf([2,3,4,6]);b=rf([2,3,4,5,6]);if(a.d===b.d||lcm(a.d,b.d)>12)continue;w1=R(1,3);w2=R(1,3);
+      r=fadd(wf(w1,a),wf(w2,b));var fp=fadd(a,b);
+      return finish(mstr(wf(w1,a))+' + '+mstr(wf(w2,b)),r,[
+        {f:fadd(F(w1+w2,1),F(a.n+b.n,a.d+b.d)),why:T('дроби так не складывают: нужен общий знаменатель','fractions don’t add top+top, bottom+bottom')},
+        {f:val(fp)>=1?fadd(F(w1+w2,1),fsub(fp,F(1,1))):fadd(r,F(1,1)),why:val(fp)>=1?T('целая часть из дробей потерялась','you lost the whole made by the fractions'):''},
+        {f:fadd(r,F(1,lcm(a.d,b.d)))},{f:fsub(r,F(1,lcm(a.d,b.d)))}],
+        T('Целые: ','Wholes: ')+w1+' + '+w2+' = '+(w1+w2)+', '+T('дроби: ','fractions: ')+fstr(a)+' + '+fstr(b)+' = '+mstr(fp)+' → '+mstr(r),T('Целые с целыми, дроби с дробями','Wholes with wholes, fractions with fractions'));
+    }
+    if(k===2){ // целое минус смешанное
+      var W=R(2,5);w1=R(1,W-1);a=rf([2,3,4,5,8]);r=fsub(F(W,1),wf(w1,a));if(r.n<=0)continue;
+      return finish(W+' − '+mstr(wf(w1,a)),r,[
+        {f:fadd(F(W-w1,1),a),why:T('вычел только целые, а дробь прибавил','you took away the wholes but added the fraction')},
+        {f:fadd(F(W-w1-1,1),a),why:T('займи 1 целое: 1 = '+a.d+'/'+a.d,'borrow 1 whole: 1 = '+a.d+'/'+a.d)},
+        {f:fadd(F(W-w1,1),fsub(F(1,1),a))},{f:fadd(r,F(1,a.d))}],
+        W+' = '+(W-1)+' '+a.d+'/'+a.d+', '+(W-1)+' '+a.d+'/'+a.d+' − '+mstr(wf(w1,a))+' = '+mstr(r),T('Займи одно целое','Borrow one whole'));
+    }
+    if(k===3){ // умножение с сокращением
+      a=rf([2,3,4,5,6,7,8,9]);b=rf([2,3,4,5,6,7,8,9]);r=fmul(a,b);if(gcd(a.n*b.n,a.d*b.d)===1)continue;
+      return finish(fstr(a)+' × '+fstr(b),r,[
+        {f:F(a.n+b.n,a.d+b.d),why:T('это сложение, а надо умножать','that is adding, not multiplying')},
+        {f:F(a.n*b.d,a.d*b.n),why:T('переворачивать дробь нужно только при делении','only flip the fraction when dividing')},
+        {f:F(a.n*b.n+1,a.d*b.d)},{f:F(a.n*b.n,a.d*b.d+1)}],
+        a.n+'·'+b.n+' / '+a.d+'·'+b.d+' = '+(a.n*b.n)+'/'+(a.d*b.d)+' = '+mstr(r),T('Верх на верх, низ на низ, потом сократи','Top × top, bottom × bottom, then simplify'));
+    }
+    if(k===4){ // деление дробей
+      a=rf([2,3,4,5,6,8]);b=rf([2,3,4,5,6,8,10,15]);if(a.d===b.d&&a.n===b.n)continue;r=fdiv(a,b);if(r.d>12)continue;
+      return finish(fstr(a)+' ÷ '+fstr(b),r,[
+        {f:fmul(a,b),why:T('при делении вторую дробь сначала переворачивают','for ÷ flip the second fraction first')},
+        {f:fdiv(b,a),why:T('перевернул не ту дробь','you flipped the wrong fraction')},
+        {f:fadd(r,F(1,r.d))},{f:F(r.n+1,r.d+1)}],
+        fstr(a)+' ÷ '+fstr(b)+' = '+fstr(a)+' × '+b.d+'/'+b.n+' = '+mstr(r),T('Переверни вторую дробь и умножь','Flip the second fraction, then multiply'));
+    }
+    if(k===5){ // смешанное × смешанное
+      a=rf([2,3,4]);b=rf([2,3,4,5]);w1=R(1,2);w2=R(1,3);var x1=wf(w1,a),x2=wf(w2,b);r=fmul(x1,x2);
+      return finish(mstr(x1)+' × '+mstr(x2),r,[
+        {f:fadd(F(w1*w2,1),fmul(a,b)),why:T('целые и дроби отдельно перемножать нельзя: сначала неправильные дроби','don’t multiply wholes and parts separately: make improper fractions first')},
+        {f:fadd(x1,x2),why:T('это сложение','that is adding')},
+        {f:fadd(r,F(1,r.d===1?2:r.d))}],
+        mstr(x1)+' = '+fstr(x1)+', '+mstr(x2)+' = '+fstr(x2)+', '+fstr(x1)+' × '+fstr(x2)+' = '+mstr(r),T('Сначала в неправильные дроби','Make improper fractions first'));
+    }
+    // уравнения с дробями, ответ целый
+    var e=R(0,2),x,q,ex,wr;
+    if(e===0){var kk=R(2,6),m=R(1,6),c=R(1,9);x=kk*m;q='x/'+kk+' + '+c+' = '+(m+c);
+      ex='x/'+kk+' = '+(m+c)+' − '+c+' = '+m+', x = '+m+' × '+kk+' = '+x;wr=[{f:F(m,1),why:T('забыл умножить на '+kk,'you forgot to multiply by '+kk)},{f:F((m+c)*kk,1),why:T('сначала вычти '+c,'subtract '+c+' first')},{f:F(x+kk,1)}];}
+    else if(e===1){var p=R(2,5),dd=R(2,7);if(gcd(p,dd)>1)continue;var mm=R(1,5);x=dd*mm;var cc=p*mm;q=p+'x/'+dd+' = '+cc;
+      ex='x = '+cc+' × '+dd+' ÷ '+p+' = '+x;wr=[{f:F(cc*p,dd),why:T('перевернул дробь не туда','flipped the wrong way')},{f:F(cc*dd,1),why:T('ещё надо разделить на '+p,'you still need to divide by '+p)},{f:F(mm,1)}];}
+    else{var tw=pick([[2,3,6,5],[2,4,4,3],[3,6,6,3]]),m3=R(1,6);x=tw[2]*m3;var c3=tw[3]*m3;q='x/'+tw[0]+' + x/'+tw[1]+' = '+c3;
+      ex='x/'+tw[0]+' + x/'+tw[1]+' = '+tw[3]+'x/'+tw[2]+', x = '+c3+' × '+tw[2]+' ÷ '+tw[3]+' = '+x;wr=[{f:F(c3*tw[0],1),why:T('учёл только x/'+tw[0],'you only used x/'+tw[0])},{f:F(c3*(tw[0]+tw[1]),1)},{f:F(x+tw[3],1)}];}
+    return finish(q,F(x,1),wr,ex,T('Избавься от знаменателей','Clear the denominators'));
+  }
+  return finish('1/2 + 1/4',F(3,4),[],'1/2 = 2/4, 2/4 + 1/4 = 3/4');
+}
+/*END GEN*/
+
+// ---------- состояние ----------
+var GOAL={x0:330,x1:950,y0:215,y1:480}, TAGS=[{x:450,y:290},{x:830,y:290},{x:450,y:420},{x:830,y:420}], SPOT={x:640,y:632}, HIP={x:640,y:398};
+var topic='fracops',level=0,prob=null,labels=[],okIdx=0,phase='idle',shot=0,results=[],score=0,saves=0,over=true;
+var hover=-1,chosen=-1,tRun=0,tFly=0,diveT=0,dived=false,perfect=false,early=false,tEnd=0,outcome='',cheer=0,flash=0;
+var RUN=850,FLY=1150,DIVE=300,W0=.55,W1=.92,AUTO=.74;
+function rampWt(p){var q=String(p.q),d=(q.match(/\d/g)||[]).length,f=0;q.replace(/\/(\d+)/g,function(_,x){f+=+x/3});return d+f+String(p.ans).length*.5}
+function rampList(mk){var a=[],seen={},k=0;while(a.length<N&&k++<200){var p=mk();if(seen[p.q]&&k<150)continue;seen[p.q]=1;a.push(p)}return a.sort(function(x,y){return rampWt(x)-rampWt(y)})}
+var list=[];
+function makeProb(){
+  if(topic==='fracops')return origGen(level,T);
+  var p=MQ.make(topic,level);p.choices=p.choices.map(function(c){return c+(p.unit||'')});p.ans=p.ans+(p.unit||'');p.why={};return p;
+}
+function signText(q){var h=MQ.esc(q).replace(/(−?\d*x|−?\d+)\/(\d+)/g,'<span class="mq-frac"><i>$1</i><i>$2</i></span>');
+  return /=/.test(q)?h+'<small>x = ?</small>':/\?/.test(q)?h:h+' = ?';}
+function newShot(){
+  prob=list[shot];labels=MQ.Gen.shuffle(prob.choices.slice(0,4));okIdx=labels.indexOf(prob.ans);
+  if(okIdx<0){labels[0]=prob.ans;okIdx=0}
+  phase='aim';hover=-1;chosen=-1;dived=false;perfect=false;early=false;outcome='';
+  sign.classList.add('swap');setTimeout(function(){sign.className=prob.q.length>16?'long':'';sign.innerHTML=signText(prob.q);},120);
+  drawPips();
+}
+function startRound(t,l){
+  topic=t;level=l;RUN=[850,760,680][l];FLY=[1200,1050,920][l];shot=0;results=[];score=0;saves=0;over=false;list=rampList(makeProb);
+  document.getElementById('score').textContent=0;newShot();
+}
+function drawPips(){var h='';for(var i=0;i<N;i++)h+='<i class="'+(results[i]||(i===shot&&!over?'now':''))+'"></i>';document.getElementById('pips').innerHTML=h}
+function commit(i){if(phase!=='aim'||over||MQ.paused)return;chosen=i;hover=i;phase='run';tRun=performance.now();MQ.sfx('tick');tipEl.style.opacity=0}
+function dive(pressed){
+  if(phase!=='fly'||dived)return;var e=(performance.now()-tFly)/FLY;dived=true;diveT=performance.now();
+  perfect=pressed&&e>=W0&&e<=W1;early=pressed&&e<W0;MQ.sfx('whoosh');
+}
+function resolve(){
+  phase='after';tEnd=performance.now();var tg=TAGS[okIdx],sx=ox+tg.x*sc,sy=oy+(tg.y-60)*sc;
+  if(chosen===okIdx){
+    saves++;results[shot]='save';outcome=perfect?'catch':'parry';
+    var r=MQ.good(sx,sy,{points:perfect?15:10});score+=r.points;MQ.hitstop(perfect?110:60);cheer=1;
+    MQ.float(sx,sy-50*sc,perfect?T('Намертво!','Caught!'):early?T('Рано, но отбил','Early, but saved'):T('Отбил!','Parried!'));
+    if(perfect)MQ.sfx('stamp');
+  }else{
+    results[shot]='goal';outcome='goal';flash=1;
+    MQ.bad(sx,sy,{answer:prob.ans,explain:prob.explain+(prob.why[labels[chosen]]?' · '+labels[chosen]+': '+prob.why[labels[chosen]]:'')});MQ.shake(9);MQ.sfx('thud');
+  }
+  document.getElementById('score').textContent=score;drawPips();
+  setTimeout(nextShot,chosen===okIdx?1150:2600);
+}
+function nextShot(){
+  shot++;
+  if(shot>=N){over=true;phase='idle';drawPips();MQ.result({correct:saves,total:N,score:score,title:saves>=8?T('Стена, а не вратарь','A wall, not a keeper'):T('Серия пенальти окончена','Shoot-out over')});return}
+  newShot();
+}
+
+// ---------- ввод ----------
+function toL(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+function tagAt(m){if(m.x<GOAL.x0-90||m.x>GOAL.x1+90||m.y<GOAL.y0-70||m.y>GOAL.y1+40)return -1;return (m.x<640?0:1)+(m.y<355?0:2)}
+cv.addEventListener('pointermove',function(e){if(phase==='aim')hover=tagAt(toL(e))});
+cv.addEventListener('pointerdown',function(e){if(over)return;if(phase==='aim'){var i=tagAt(toL(e));if(i>=0)commit(i)}else if(phase==='fly')dive(true)});
+addEventListener('keydown',function(e){
+  if(over||document.querySelector('.mq-sheetwrap'))return;var k=e.key;
+  if(phase==='aim'){
+    if(/^[1-4]$/.test(k)){commit(+k-1);e.preventDefault();return}
+    if(k.indexOf('Arrow')===0){if(hover<0)hover=0;else if(k==='ArrowLeft'||k==='ArrowRight')hover^=1;else hover^=2;MQ.sfx('tick');e.preventDefault()}
+    if((k===' '||k==='Enter')&&hover>=0){commit(hover);e.preventDefault()}
+  }else if(phase==='fly'&&(k===' '||k==='Enter'||k==='ArrowUp')){dive(true);e.preventDefault()}
+});
+MQ.autoplay=function(){
+  if(over)return;if(phase==='aim')commit(okIdx);
+  else if(phase==='fly'&&!dived){var e=(performance.now()-tFly)/FLY;if(e>=W0&&e<=W1-.05)dive(true)}
+};
+
+// ---------- рисование: ризограф ----------
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',PAPER2='#E6E1D3',GREEN='#00A95C',RED='#FF665E',FONT='"Dela Gothic One","Arial Black",sans-serif';
+var dots=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.2)';x.beginPath();x.arc(4,4,1.6,0,7);x.fill();return c})(),dotPat=null;
+var crowd=[];for(var ci=0;ci<220;ci++)crowd.push({x:-420+(ci%55)*45+(Math.floor(ci/55)%2)*22,y:42+Math.floor(ci/55)*36,c:[PINK,BLUE,YEL,BLUE,PINK][ci%5],p:Math.random()*6});
+/* текст с дробями столбиком (и смешанными числами): «4 1/6», «x/4 + 3», «−12» */
+var RX=/(−?\d*x|−?\d+)\/(\d+)/g;
+function txt(s,x,y,size,maxW,col,mis){
+  s=String(s);var parts=[],m,last=0;RX.lastIndex=0;
+  while((m=RX.exec(s))){if(m.index>last)parts.push({t:s.slice(last,m.index)});parts.push({n:m[1],d:m[2]});last=RX.lastIndex}
+  if(last<s.length)parts.push({t:s.slice(last)});
+  function meas(fs){var w=0;parts.forEach(function(p){if(p.n!=null){g.font=(fs*.62)+'px '+FONT;p.w=Math.max(g.measureText(p.n).width,g.measureText(p.d).width)+fs*.22}else{g.font=fs+'px '+FONT;p.w=g.measureText(p.t).width}w+=p.w});return w}
+  var fs=size,w=meas(fs);if(maxW&&w>maxW){fs=fs*maxW/w;w=meas(fs)}
+  g.textAlign='center';g.textBaseline='middle';
+  for(var pass=mis?0:1;pass<2;pass++){
+    var cx=x-w/2,dx=pass?0:fs*.05,dy=pass?0:fs*.04;g.fillStyle=pass?col:PINK;if(!pass)g.globalCompositeOperation='multiply';
+    parts.forEach(function(p){var mx=cx+p.w/2+dx;if(p.n!=null){var f=fs*.62;g.font=f+'px '+FONT;g.fillText(p.n,mx,y+dy-f*.6);g.fillText(p.d,mx,y+dy+f*.66);g.fillRect(mx-p.w/2+fs*.05,y+dy-fs*.04,p.w-fs*.1,Math.max(2,fs*.075))}
+      else{g.font=fs+'px '+FONT;g.fillText(p.t,mx,y+dy+fs*.04)}cx+=p.w});
+    g.globalCompositeOperation='source-over';
+  }
+}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function limb(x1,y1,x2,y2,w,col){g.lineCap='round';g.strokeStyle=INK;g.lineWidth=w+6;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function blob(fill,stroke){g.globalCompositeOperation='multiply';g.fillStyle=fill;g.fill();g.globalCompositeOperation='source-over';if(stroke!==false){g.strokeStyle=INK;g.lineWidth=3;g.stroke()}}
+function lerp(a,b,t){return a+(b-a)*t}
+function ease(t){return 1-Math.pow(1-t,3)}
+function diveTarget(c){var col=c%2,row=c>>1,s=col?1:-1,r=s*(row?1.42:1.0),tg=TAGS[c];return {x:tg.x-150*Math.sin(r),y:tg.y+150*Math.cos(r),r:r}}
+function keeperPose(now){
+  var x=HIP.x,y=HIP.y,r=0,st=0,lean=phase==='aim'?hover:chosen;
+  if(lean>=0&&!dived){var s=lean%2?1:-1;x+=s*16;r=s*.07;y+=(lean>>1)*6}
+  if(dived&&chosen>=0){var d=ease(Math.min(1,(now-diveT)/DIVE)),tg=diveTarget(chosen);x=lerp(x,tg.x,d);y=lerp(y,tg.y,d);r=lerp(r,tg.r,d);st=d}
+  return {x:x,y:y,r:r,st:st};
+}
+function hands(k){return {x:k.x+150*Math.sin(k.r),y:k.y-150*Math.cos(k.r)}}
+function drawKeeper(k,t){
+  g.save();g.translate(k.x,k.y);g.rotate(k.r);var bob=k.st?0:Math.sin(t/240)*3,st=k.st;
+  // ноги
+  limb(-13,12,-26-st*6,80,15,PAPER);limb(13,12,26+st*6,80,15,PAPER);
+  g.fillStyle=PINK;g.globalCompositeOperation='multiply';g.fillRect(-36-st*6,54,20,22);g.fillRect(16+st*6,54,20,22);g.globalCompositeOperation='source-over';
+  // шорты
+  rr(-27,-6,54,30,6);blob(BLUE);
+  // руки
+  var hx=lerp(64,20,st),hy=lerp(-42+bob,-150,st);
+  limb(-24,-66,-hx,hy,13,PAPER);limb(24,-66,hx,hy,13,PAPER);
+  // туловище
+  rr(-31,-82,62,82,10);blob(PINK);g.save();rr(-31,-82,62,82,10);g.clip();g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.fillRect(-31,-40,62,12);g.globalCompositeOperation='source-over';g.restore();
+  g.fillStyle=INK;g.font='30px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('1',0,-50);
+  // перчатки
+  [-1,1].forEach(function(s){g.beginPath();g.arc(s*hx,hy,15,0,7);blob(YEL)});
+  // голова
+  g.beginPath();g.arc(0,-104,23,0,7);g.fillStyle=PAPER;g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+  g.fillStyle=INK;g.beginPath();g.arc(0,-110,23,Math.PI*1.05,Math.PI*1.95);g.fill();
+  var look=(phase==='aim'?(hover>=0?(hover%2?4:-4):0):0);g.beginPath();g.arc(-8+look,-102,3.5,0,7);g.arc(8+look,-102,3.5,0,7);g.fill();
+  g.restore();
+}
+function drawStriker(now){
+  var e=phase==='run'?Math.min(1,(now-tRun)/RUN):phase==='aim'||phase==='idle'?0:1;
+  var x=lerp(548,598,e),y=lerp(790,712,e)+(phase==='run'?-Math.abs(Math.sin(e*9))*10:0),kick=phase==='run'?Math.max(0,(e-.8)/.2):e>=1?1:0;
+  g.save();g.translate(x,y);g.scale(1.45,1.45);
+  limb(-12,-66,-15,0,16,PAPER);
+  var fx=lerp(18,34,kick),fy=lerp(4,-46,kick);limb(12,-66,fx,fy,16,PAPER);
+  g.globalCompositeOperation='multiply';g.fillStyle=BLUE;g.beginPath();g.arc(-15,-8,9,0,7);g.arc(fx,fy,9,0,7);g.fill();g.globalCompositeOperation='source-over';
+  rr(-27,-86,54,28,6);blob(INK);
+  limb(-26,-140,-44,-96+Math.sin(now/200)*3,12,PAPER);limb(26,-140,46,-100-kick*20,12,PAPER);
+  rr(-31,-152,62,72,10);blob(YEL);g.save();rr(-31,-152,62,72,10);g.clip();g.globalCompositeOperation='multiply';g.fillStyle=BLUE;g.fillRect(-31,-152,62,14);g.globalCompositeOperation='source-over';g.restore();
+  g.fillStyle=INK;g.font='34px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('9',0,-112);
+  g.beginPath();g.arc(0,-170,19,0,7);g.fillStyle=INK;g.fill();
+  g.restore();
+}
+function drawBall(x,y,r,rot){
+  g.save();g.translate(x,y);g.rotate(rot);g.beginPath();g.arc(0,0,r,0,7);g.fillStyle=PAPER;g.fill();
+  g.fillStyle=INK;for(var i=0;i<5;i++){var a=i*1.2566;g.beginPath();g.arc(Math.cos(a)*r*.62,Math.sin(a)*r*.62,r*.22,0,7);g.fill()}g.beginPath();g.arc(0,0,r*.26,0,7);g.fill();
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.arc(0,0,r,0,7);g.stroke();g.restore();
+}
+function drawTag(i,t){
+  var tg=TAGS[i],w=176,h=96,sel=(phase==='aim'&&hover===i)||(chosen===i&&phase!=='aim'),x=tg.x-w/2,y=tg.y-h/2+Math.sin(t/600+i)*2;
+  var col=PAPER;if(phase==='after'){if(i===okIdx)col=GREEN;else if(i===chosen)col=RED}else if(sel)col=YEL;
+  g.strokeStyle=INK;g.lineWidth=2;g.beginPath();g.moveTo(x+22,y);g.lineTo(x+30,GOAL.y0+12);g.moveTo(x+w-22,y);g.lineTo(x+w-30,GOAL.y0+12);if(i>1){g.moveTo(x+22,y);g.lineTo(x+22,y-24);g.moveTo(x+w-22,y);g.lineTo(x+w-22,y-24)}g.stroke();
+  g.fillStyle=INK;rr(x+6,y+7,w,h,10);g.fill();
+  g.fillStyle=col;rr(x,y,w,h,10);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+  g.fillStyle=INK;g.font='15px '+FONT;g.textAlign='left';g.textBaseline='top';g.fillText(String(i+1),x+9,y+7);
+  txt(labels[i],tg.x,y+h/2,44,w-30,INK,true);
+}
+var last=0;
+function frame(t){
+  var now=performance.now();last=t;
+  // фазы
+  if(!over&&!MQ.paused){
+    if(phase==='run'&&now-tRun>=RUN){phase='fly';tFly=now;MQ.sfx('thud')}
+    if(phase==='fly'){var ef=(now-tFly)/FLY;if(!dived&&ef>=AUTO)dive(false);if(ef>=1)resolve()}
+  }
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  var lx0=-ox/sc-4,lx1=(innerWidth-ox)/sc+4,ly0=-oy/sc-4,ly1=(innerHeight-oy)/sc+4;
+  if(!dotPat)dotPat=g.createPattern(dots,'repeat');
+  // трибуны
+  g.fillStyle=PAPER2;g.fillRect(lx0,ly0,lx1-lx0,190-ly0);g.fillStyle=dotPat;g.fillRect(lx0,ly0,lx1-lx0,190-ly0);
+  g.strokeStyle='rgba(31,29,36,.35)';g.lineWidth=2;for(var ry=58;ry<190;ry+=36){g.beginPath();g.moveTo(lx0,ry+14);g.lineTo(lx1,ry+14);g.stroke()}
+  cheer=Math.max(0,cheer-.012);
+  g.globalCompositeOperation='multiply';
+  for(var i=0;i<crowd.length;i++){var c=crowd[i];if(c.x<lx0-20||c.x>lx1+20)continue;var jy=cheer>0?-Math.abs(Math.sin(t/110+c.p))*14*cheer:Math.sin(t/900+c.p)*1.5;
+    g.fillStyle=c.c;g.beginPath();g.arc(c.x,c.y+jy,11,0,7);g.fill();g.beginPath();g.ellipse(c.x,c.y+jy+20,16,11,0,Math.PI,0);g.fill();
+    if(cheer>.2){g.fillRect(c.x-15,c.y+jy-22,5,16);g.fillRect(c.x+10,c.y+jy-22,5,16)}}
+  g.globalCompositeOperation='source-over';
+  // рекламные щиты
+  for(var bx=Math.floor(lx0/220)*220;bx<lx1;bx+=220){var k2=((bx/220)%3+3)%3;g.fillStyle=[BLUE,PINK,YEL][k2];g.fillRect(bx,176,220,34);g.fillStyle=k2===0?PAPER:INK;g.font='16px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(k2===1?'1/2 + 1/4 = 3/4':T('КУБОК ДРОБЕЙ','FRACTION CUP'),bx+110,194)}
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(lx0,176);g.lineTo(lx1,176);g.moveTo(lx0,210);g.lineTo(lx1,210);g.stroke();
+  // поле: жёлтая краска поверх синей = зелёная трава
+  g.fillStyle='#BFD9A8';g.fillRect(lx0,210,lx1-lx0,ly1-210);
+  g.globalCompositeOperation='multiply';for(var sy=210,si=0;sy<ly1;sy+=58+si*6,si++){if(si%2){g.fillStyle='rgba(0,104,168,.12)';g.fillRect(lx0,sy,lx1-lx0,58+si*6)}}
+  g.fillStyle=dotPat;g.fillRect(lx0,210,lx1-lx0,ly1-210);g.globalCompositeOperation='source-over';
+  g.strokeStyle=PAPER;g.lineWidth=5;g.beginPath();g.moveTo(lx0,480);g.lineTo(lx1,480);g.moveTo(250,480);g.lineTo(170,575);g.lineTo(1110,575);g.lineTo(1030,480);g.stroke();
+  g.beginPath();g.ellipse(SPOT.x,SPOT.y+14,9,5,0,0,7);g.fillStyle=PAPER;g.fill();
+  // ворота: сетка
+  g.fillStyle='rgba(230,225,211,.85)';g.fillRect(GOAL.x0,GOAL.y0,GOAL.x1-GOAL.x0,GOAL.y1-GOAL.y0);
+  g.save();g.beginPath();g.rect(GOAL.x0,GOAL.y0,GOAL.x1-GOAL.x0,GOAL.y1-GOAL.y0);g.clip();
+  var bulge=outcome==='goal'?Math.max(0,1-(now-tEnd)/700):0,bt=TAGS[okIdx];
+  g.strokeStyle='rgba(31,29,36,.3)';g.lineWidth=2;
+  for(var nx=GOAL.x0-300;nx<GOAL.x1+300;nx+=24){g.beginPath();g.moveTo(nx,GOAL.y0);g.lineTo(nx+265,GOAL.y1);g.moveTo(nx+265,GOAL.y0);g.lineTo(nx,GOAL.y1);g.stroke()}
+  if(bulge>0){g.strokeStyle='rgba(31,29,36,.5)';for(var bk=1;bk<4;bk++){g.beginPath();g.arc(bt.x,bt.y,bk*26*(1+bulge),0,7);g.stroke()}}
+  g.restore();
+  for(i=0;i<4;i++)drawTag(i,t);
+  // таймер-кольцо прыжка
+  if(phase==='fly'&&chosen>=0){var ef2=Math.min(1,(now-tFly)/FLY),tg=TAGS[chosen],inW=ef2>=W0&&ef2<=W1&&!dived;
+    g.lineWidth=inW?9:4;g.strokeStyle=dived?'rgba(31,29,36,.25)':inW?GREEN:INK;if(!inW)g.setLineDash([10,8]);
+    g.beginPath();g.arc(tg.x,tg.y,Math.max(56,150-100*ef2),0,7);g.stroke();g.setLineDash([]);
+    if(inW){g.fillStyle=INK;g.font='22px '+FONT;g.textAlign='center';g.fillText(T('ЛОВИ!','NOW!'),tg.x,tg.y-Math.max(56,150-100*ef2)-18)}}
+  // вратарь
+  var kp=keeperPose(now);drawKeeper(kp,t);
+  // штанги
+  g.fillStyle=PAPER;g.strokeStyle=INK;g.lineWidth=3;
+  g.fillRect(GOAL.x0-16,GOAL.y0-16,16,GOAL.y1-GOAL.y0+16);g.strokeRect(GOAL.x0-16,GOAL.y0-16,16,GOAL.y1-GOAL.y0+16);
+  g.fillRect(GOAL.x1,GOAL.y0-16,16,GOAL.y1-GOAL.y0+16);g.strokeRect(GOAL.x1,GOAL.y0-16,16,GOAL.y1-GOAL.y0+16);
+  g.fillRect(GOAL.x0-16,GOAL.y0-16,GOAL.x1-GOAL.x0+32,16);g.strokeRect(GOAL.x0-16,GOAL.y0-16,GOAL.x1-GOAL.x0+32,16);
+  // мяч
+  var bxp=SPOT.x,byp=SPOT.y,brad=24,brot=0;
+  if(phase==='fly'||phase==='after'){
+    var e=Math.min(1,(now-tFly)/FLY),tg2=TAGS[okIdx];
+    bxp=lerp(SPOT.x,tg2.x,e);byp=lerp(SPOT.y,tg2.y,e)-Math.sin(e*Math.PI)*70;brad=lerp(24,15,e);brot=e*9;
+    if(phase==='after'){var a=(now-tEnd)/1000;
+      if(outcome==='catch'){var h=hands(kp);bxp=h.x;byp=h.y}
+      else if(outcome==='parry'){var s2=okIdx%2?1:-1;bxp=tg2.x+s2*a*420;byp=tg2.y-a*260+a*a*900;brot=e*9+a*14;if(byp>560)byp=560}
+      else{brad=13;byp=tg2.y+8}}
+  }
+  g.fillStyle='rgba(31,29,36,.25)';g.beginPath();g.ellipse(bxp,Math.max(byp+brad,phase==='fly'?lerp(SPOT.y+20,470,Math.min(1,(now-tFly)/FLY)):byp+brad),brad*.9,brad*.3,0,0,7);g.fill();
+  drawBall(bxp,byp,brad,brot);
+  drawStriker(now);
+  if(flash>0){g.fillStyle='rgba(255,102,94,'+(flash*.25)+')';g.fillRect(lx0,ly0,lx1-lx0,ly1-ly0);flash=Math.max(0,flash-.03)}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+MQ.menu({
+  title:'Fraction Keeper',
+  intro:{ru:'Ты вратарь. В углах ворот висят ответы: прочитай удар, встань в угол с верным ответом и лови мяч, когда кольцо станет зелёным.',en:'You are the keeper. Answers hang in the four corners: read the shot, pick the corner with the right answer, then catch the ball when the ring turns green.'},
+  original:{id:'fracops',ru:'Дроби: + − × ÷',en:'Fractions: + − × ÷',hint:'2/3 + 1/4'},
+  play:{ru:'На ворота',en:'Kick off'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="keeper"><\/script>')</script>
+</body>
+</html>

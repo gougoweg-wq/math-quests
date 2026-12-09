@@ -1,60 +1,308 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Дуэль магов</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Exo+2:wght@600;800&display=swap" rel="stylesheet">
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Дуэль магов</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#07051a;color:#f3e9d2;font:600 18px/1.3 "Exo 2",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
-canvas{position:fixed;inset:0;display:block}
-#hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 16px;pointer-events:none}
-.box{background:#0d0a26cc;border:1px solid #d9b25a55;border-radius:8px;padding:7px 13px}
-.box small{display:block;font-size:12px;letter-spacing:1px;color:#d9b25a}
-#lives{font-size:24px;letter-spacing:3px}
-#round{text-align:center;font:900 15px Cinzel,serif;color:#d9b25a}#round b{display:block;font:700 13px "Exo 2";color:#cfc3ff;letter-spacing:0}
-#ehp{width:min(220px,34vw);height:12px;border-radius:6px;background:#2a1530;overflow:hidden;margin-top:4px}#ehp i{display:block;height:100%;background:linear-gradient(90deg,#39d98a,#9dffb0);transition:width .6s}
-#panel{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:min(760px,calc(100vw - 16px));background:linear-gradient(#140f33f2,#0b0822f7);border:1px solid #d9b25a66;border-radius:12px;padding:10px 12px 12px;text-align:center}
-#task{font-size:18px;min-height:24px;color:#f3e9d2}#task b{color:#ffd76a}
-#bar{position:relative;height:30px;margin:9px 2px 4px;border-radius:6px;background:#221a4a;display:flex;overflow:visible}
-#bar .s{flex:1;border-right:1px solid #0b082277;transition:background .25s}
-#bar .s.a{background:linear-gradient(#7fb2ff,#3d6fe0)}#bar .s.b{background:linear-gradient(#ffe08a,#e0a530)}#bar .s.c{background:linear-gradient(#b7a6ff,#7a5cf0)}
-#mark{position:absolute;top:-7px;bottom:-7px;width:4px;margin-left:-2px;background:#ff5d8f;box-shadow:0 0 10px #ff5d8f;border-radius:2px;transition:left .3s}
-#mark span{display:none;position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:12px;color:#ff9dbb;white-space:nowrap}
-#eq{min-height:24px;font-size:17px;color:#cfc3ff}#eq b{color:#fff}
-#cards{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:8px}
-.card{width:86px;height:112px;border:0;border-radius:9px;cursor:pointer;background:radial-gradient(circle at 50% 30%,#fff6dc,#e8d3a0 70%,#c9a868);color:#2b1a08;box-shadow:0 4px 0 #8a6a2e,0 0 0 2px #6b4f1f inset;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .15s,box-shadow .15s;font-family:Cinzel,serif;position:relative}
-.card .g{font-size:16px;color:#8a5a1a;opacity:.75;margin-bottom:2px}
-.fr{display:inline-flex;flex-direction:column;align-items:center;font:900 26px Cinzel,serif;line-height:1}.fr i{font-style:normal;padding:0 6px}.fr i:first-child{border-bottom:3px solid currentColor;padding-bottom:2px;margin-bottom:2px}
-.card.sel{transform:translateY(-10px);box-shadow:0 4px 0 #8a6a2e,0 0 0 3px #ffd76a inset,0 0 22px #ffd76a}
-.card.sel.s1{box-shadow:0 4px 0 #8a6a2e,0 0 0 3px #5b8cff inset,0 0 22px #5b8cff}
-.card:disabled{opacity:.35;cursor:default}
-#btns{display:flex;gap:9px;justify-content:center;margin-top:10px}
-#btns button{height:48px;padding:0 22px;border:0;border-radius:8px;font:800 19px "Exo 2";cursor:pointer}
-#cast{background:linear-gradient(#ffe08a,#e0a530);color:#2b1a08;min-width:190px}#cast:disabled{background:#3a3260;color:#8f86b8;cursor:default}
-#hint{background:#2a2156;color:#cfc3ff}
-#next{background:linear-gradient(#8affc1,#2fcf8a);color:#06261a}
-#ov{position:fixed;inset:0;display:grid;place-items:center;background:#07051acc;padding:16px;z-index:5}
-#ovb{max-width:560px;background:linear-gradient(#17113ef5,#0b0822f7);border:1px solid #d9b25a88;border-radius:14px;padding:24px 28px;text-align:center}
-#ovb h1{margin:0 0 10px;font:900 clamp(30px,7vw,46px) Cinzel,serif;color:#ffd76a;text-shadow:0 0 18px #ffb84a88}
-#ovb p{margin:7px 0;font-size:19px}
-#ovb button{margin-top:14px;height:54px;padding:0 36px;border:0;border-radius:9px;font:800 22px "Exo 2";background:linear-gradient(#ffe08a,#e0a530);color:#2b1a08;cursor:pointer}
-[hidden]{display:none!important}
-@media (max-height:640px){.card{height:92px;width:74px}.fr{font-size:22px}#panel{padding:7px 9px 9px}}
-</style></head><body>
-<canvas id="c"></canvas>
-<div id="hud">
-  <div class="box"><small>ТВОИ ЖИЗНИ</small><div id="lives"></div></div>
-  <div class="box" id="round"></div>
-  <div class="box" style="text-align:right"><small>ТЁМНЫЙ МАГ</small><div id="ehp"><i></i></div></div>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#sign{position:absolute;left:50%;top:max(58px,8vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(24px,4.4vh,46px)/1.1 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop);max-width:72vw;text-align:center}
+#sign.long{white-space:normal;font-size:clamp(20px,3.4vh,34px);width:max-content}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#sign small{display:block;margin-top:2px;font:800 clamp(12px,1.8vh,17px)/1.25 var(--body);text-shadow:none;color:var(--muted)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#pips{display:flex;gap:3px}#pips i{width:10px;height:16px;border-radius:2px;background:var(--pink)}#pips i.off{background:rgba(242,239,230,.25)}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="duel"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblHp"></span><span id="pips"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
 </div>
-<div id="panel" hidden>
-  <div id="task"></div>
-  <div id="bar"><div id="mark"><span></span></div></div>
-  <div id="eq"></div>
-  <div id="cards"></div>
-  <div id="btns"><button id="hint" type="button">Люмос (подсказка)</button><button id="cast" type="button" disabled>Колдовать</button><button id="next" type="button" hidden>Следующий щит</button></div>
-</div>
-<div id="ov"><div id="ovb"><h1>ДУЭЛЬ МАГОВ</h1>
-<p>Тёмный маг закрылся щитом. Сила щита — дробь.</p>
-<p>Собери из рун заклинание <b>ровно</b> такой же силы.</p>
-<p>Больше — заклинание отразится в тебя. Меньше — щит устоит.</p>
-<button id="start" type="button">Начать дуэль</button></div></div>
-<script src="../kit.js?v=1" data-pause></script>
-<script src="game.js?v=4"></script>
-</body></html>
+<script>
+/* Дуэль магов. Тёмный маг закрыт щитом, сила щита = дробь. Из рун-камней собери заклинание ровно такой силы:
+   две руны (сложение дробей с разными знаменателями) или одна недостающая (вычитание: первая руна уже в круге).
+   Круг заклинания показывает сумму долями общего знаменателя. Больше щита: отражение, меньше: щит устоял.
+   Другие темы: на щите пример, на рунах ответы, нужна одна руна. 10 щитов. */
+(function(){
+var T=MQ.t, VW=1280, VH=720, N=10;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), sign=document.getElementById('sign');
+var sc=1,ox=0,oy=0,dpr=1;
+cv.setAttribute('aria-label',T('Дуэль магов: щит тёмного мага и руны с дробями','Wizard duel: the dark wizard’s shield and fraction runes'));
+document.getElementById('lblHp').textContent=T('Щиты','Shields');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2}
+addEventListener('resize',resize);resize();
+
+/*GEN*/
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t}return a||1}
+function lcm(a,b){return a/gcd(a,b)*b}
+function simp(f){var k=gcd(f[0],f[1]);return [f[0]/k,f[1]/k]}
+function fadd(a,b){return simp([a[0]*b[1]+b[0]*a[1],a[1]*b[1]])}
+function feq(a,b){return a[0]*b[1]===b[0]*a[1]}
+function flt(a,b){return a[0]*b[1]<b[0]*a[1]}
+function fs(f){return f[1]===1?String(f[0]):f[0]+'/'+f[1]}
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}
+function shuf(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+var POOL=[];[2,3,4,5,6,8,10,12].forEach(function(d){for(var n=1;n<d;n++)if(gcd(n,d)===1)POOL.push([n,d])});
+// уровень: лёгкий = один знаменатель кратен другому; средний = любые, в конце вычитание; сложный = раньше вычитание
+function cfg(l,i){if(l===0)return {sub:false,max:12,nested:true};if(l===1)return {sub:i>=7,max:i<4?12:24,nested:false};return {sub:i>=5,max:24,nested:false}}
+function makeRound(c){
+  for(var tries=0;tries<20000;tries++){
+    var A=rnd(POOL),B=rnd(POOL);if(feq(A,B)||A[1]===B[1])continue;
+    var L=lcm(A[1],B[1]);if(L>c.max)continue;var nest=A[1]%B[1]===0||B[1]%A[1]===0;
+    if(c.nested&&!nest)continue;if(!c.nested&&nest&&Math.random()<.75)continue;
+    var S=fadd(A,B);if(!flt(S,[1,1]))continue;
+    var near=POOL.filter(function(f){return !feq(f,A)&&!feq(f,B)&&!feq(f,S)&&lcm(f[1],S[1])<=24});
+    if(!c.sub){
+      var hand=[A,B],trap=[];
+      near.forEach(function(x){near.forEach(function(y){if(!feq(x,y)&&feq(simp([x[0]+y[0],x[1]+y[1]]),S)&&!feq(fadd(x,y),S))trap.push([x,y])})});
+      if(trap.length&&Math.random()<.8)hand.push.apply(hand,rnd(trap));
+      var g2=0;while(hand.length<5&&g2++<200){var f=rnd(near);if(!hand.some(function(h){return feq(h,f)}))hand.push(f)}
+      if(hand.length<5)continue;
+      var ok=0;for(var i=0;i<5;i++)for(var j=i+1;j<5;j++)if(feq(fadd(hand[i],hand[j]),S))ok++;
+      if(ok!==1)continue;
+      return {sub:false,T:S,A:A,B:B,L:lcm(L,S[1]),hand:shuf(hand)};
+    }else{
+      var h2=[B],td=[S[0]*A[1]-A[0]*S[1],S[1]*A[1]];
+      if(td[0]>0){var t2=simp(td);if(!feq(t2,B)&&POOL.some(function(p){return feq(p,t2)}))h2.push(t2)}
+      var g3=0;while(h2.length<4&&g3++<200){var f2=rnd(near);if(!h2.some(function(h){return feq(h,f2)}))h2.push(f2)}
+      if(h2.length<4||h2.filter(function(h){return feq(fadd(A,h),S)}).length!==1)continue;
+      return {sub:true,T:S,A:A,B:B,L:lcm(L,S[1]),hand:shuf(h2)};
+    }
+  }
+  throw new Error('duel gen');
+}
+function roundList(l){
+  var out=[];for(var i=0;i<N;i++)out.push(makeRound(cfg(l,i)));
+  // внутри раунда от простого к трудному: сначала сложение, потом вычитание, внутри по общему знаменателю
+  return out.sort(function(a,b){return (a.sub-b.sub)||(a.L-b.L)});
+}
+/*END GEN*/
+
+// ---------- состояние ----------
+var SHIELD={x:880,y:300,r:104}, SPELL={x:440,y:292,r:88}, CAST={x:440,y:420,w:210,h:52};
+var topic='fracadd',level=0,list=[],idx=0,cur=null,sel=[],stones=[],phase='idle',score=0,correct=0,firstTry=true,over=true,hp=N;
+var beam=null,shards=[],orb=null,shake2=0,hitE=0,hitP=0,cursor=-1,castInfo=null,breakT=0;
+function stoneXY(i,n){return {x:640+(i-(n-1)/2)*178,y:612}}
+function makeGeneric(){var p=MQ.make(topic,level);p.choices=p.choices.map(function(c){return c+(p.unit||'')});p.ans=p.ans+(p.unit||'');return p}
+function rampWt(p){var q=String(p.q),d=(q.match(/\d/g)||[]).length,f=0;q.replace(/\/(\d+)/g,function(_,x){f+=+x/3});return d+f+String(p.ans).length*.5}
+function genericList(){var a=[],seen={},k=0;while(a.length<N&&k++<200){var p=makeGeneric();if(seen[p.q]&&k<150)continue;seen[p.q]=1;a.push(p)}return a.sort(function(x,y){return rampWt(x)-rampWt(y)})}
+function fracHTML(s){return MQ.esc(s).replace(/(−?\d+)\/(\d+)/g,'<span class="mq-frac"><i>$1</i><i>$2</i></span>')}
+function setSign(){
+  if(topic!=='fracadd'){sign.className=cur.q.length>16?'long':'';sign.innerHTML=fracHTML(cur.q)+(/\?|=/.test(cur.q)?'':' = ?')+'<small>'+T('Сила щита = ответ. Выбери руну с этой силой','Shield power = the answer. Pick the rune with that power')+'</small>';return}
+  sign.className='';
+  sign.innerHTML=cur.sub?T('Руна ','Rune ')+fracHTML(fs(cur.A))+T(' уже в круге',' is already in the circle')+'<small>'+T('Добавь одну руну, чтобы стало ровно ','Add one rune to make exactly ')+fs(cur.T)+'</small>'
+    :T('Собери ровно ','Make exactly ')+fracHTML(fs(cur.T))+'<small>'+T('Выбери две руны, сумма которых равна силе щита','Pick two runes that add up to the shield’s power')+'</small>';
+}
+function newShield(){
+  cur=list[idx];sel=[];firstTry=true;castInfo=null;breakT=0;cursor=-1;
+  if(topic==='fracadd')stones=cur.hand.map(function(f,i){return {f:f,label:fs(f),glyph:(f[0]*7+f[1]*3)%GLY.length}});
+  else stones=MQ.Gen.shuffle(cur.choices.slice(0,4)).map(function(c,i){return {label:c,ok:MQ.Gen.check(cur,c)||c===cur.ans,glyph:(i*5+idx)%GLY.length}});
+  phase='pick';sign.classList.add('swap');setTimeout(function(){setSign();sign.classList.remove('swap')},120);drawPips();
+}
+function need(){return topic!=='fracadd'||cur.sub?1:2}
+function startRound(t,l){
+  topic=t;level=l;idx=0;score=0;correct=0;hp=N;over=false;shards=[];orb=null;
+  list=t==='fracadd'?roundList(l):genericList();
+  document.getElementById('score').textContent=0;newShield();
+}
+function drawPips(){var h='';for(var i=0;i<N;i++)h+='<i class="'+(i<hp?'':'off')+'"></i>';document.getElementById('pips').innerHTML=h}
+function toggle(i){
+  if(phase!=='pick'||over||MQ.paused||!stones[i])return;var k=sel.indexOf(i);
+  if(k>=0)sel.splice(k,1);else{if(sel.length>=need())sel.shift();sel.push(i)}MQ.sfx('tick');
+}
+function parts(){var p=sel.map(function(i){return stones[i].f});return cur.sub?[cur.A].concat(p):p}
+function sumF(ps){return ps.reduce(function(a,p){return fadd(a,p)},[0,1])}
+function explainF(ps,ok){
+  var L=cur.T[1];ps.forEach(function(p){L=lcm(L,p[1])});
+  var conv=ps.map(function(p){return (p[0]*L/p[1])+'/'+L}),s=ps.reduce(function(a,p){return a+p[0]*L/p[1]},0),tl=cur.T[0]*L/cur.T[1];
+  return ps.map(fs).join(' + ')+' = '+conv.join(' + ')+' = '+s+'/'+L+(ok?'':T(', а щит ',', but the shield is ')+tl+'/'+L+(s>tl?T(': перебор',': too much'):T(': не хватает',': too little')));
+}
+function cast(){
+  if(phase!=='pick'||over||MQ.paused||sel.length!==need())return;
+  phase='cast';var ok,sx=ox+SHIELD.x*sc,sy=oy+(SHIELD.y-40)*sc;
+  if(topic==='fracadd'){var ps=parts(),S=sumF(ps);ok=feq(S,cur.T);castInfo={ps:ps,S:S,over:flt(cur.T,S)}}else{ok=stones[sel[0]].ok;castInfo={over:false}}
+  beam={t0:performance.now(),ok:ok};MQ.sfx('whoosh');
+  setTimeout(function(){
+    if(over)return;
+    if(ok){
+      hp--;drawPips();breakT=performance.now();hitE=1;
+      for(var i=0;i<12;i++){var a=i/12*6.283;shards.push({x:SHIELD.x+Math.cos(a)*60,y:SHIELD.y+Math.sin(a)*60,vx:Math.cos(a)*(200+Math.random()*220),vy:Math.sin(a)*(200+Math.random()*220)-120,r:0,vr:(Math.random()-.5)*10,l:1,c:[PINK,BLUE,YEL][i%3]})}
+      var r=MQ.good(sx,sy,{points:topic==='fracadd'&&!cur.sub?15:10});score+=r.points;if(firstTry)correct++;document.getElementById('score').textContent=score;
+      MQ.hitstop(90);MQ.shake(8);MQ.sfx('stamp');
+      setTimeout(nextShield,1300);
+    }else{
+      firstTry=false;
+      var ans=topic==='fracadd'?(cur.sub?fs(cur.B):fs(cur.A)+' + '+fs(cur.B)):cur.ans;
+      var ex=topic==='fracadd'?explainF(castInfo.ps,false)+'. '+T('Верно: ','Right: ')+fs(cur.A)+' + '+fs(cur.B)+' = '+fs(cur.T):cur.explain;
+      MQ.bad(sx,sy,{answer:ans,explain:ex,ms:4200});
+      orb={t0:performance.now()};
+      setTimeout(function(){if(over)return;hitP=1;MQ.shake(10);MQ.sfx('thud');sel=[];phase='pick'},650);
+    }
+  },420);
+}
+function nextShield(){idx++;if(idx>=N){over=true;phase='idle';MQ.result({correct:correct,total:N,score:score,title:correct>=8?T('Тёмный маг повержен','The dark wizard is beaten'):T('Дуэль окончена','Duel over')});return}newShield()}
+
+// ---------- ввод ----------
+function toL(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+function stoneAt(m){for(var i=0;i<stones.length;i++){var p=stoneXY(i,stones.length);if(Math.abs(m.x-p.x)<82&&Math.abs(m.y-p.y)<70)return i}return -1}
+function onCast(m){return Math.abs(m.x-CAST.x)<CAST.w/2+8&&Math.abs(m.y-CAST.y)<CAST.h/2+8||Math.hypot(m.x-SPELL.x,m.y-SPELL.y)<SPELL.r}
+cv.addEventListener('pointermove',function(e){if(phase==='pick')cursor=stoneAt(toL(e))});
+cv.addEventListener('pointerdown',function(e){if(over||phase!=='pick')return;var m=toL(e),i=stoneAt(m);if(i>=0)toggle(i);else if(onCast(m))cast()});
+addEventListener('keydown',function(e){
+  if(over||phase!=='pick'||document.querySelector('.mq-sheetwrap'))return;var k=e.key;
+  if(/^[1-5]$/.test(k)&&+k<=stones.length){toggle(+k-1);cursor=+k-1;e.preventDefault()}
+  else if(k==='ArrowLeft'||k==='ArrowRight'){cursor=cursor<0?0:(cursor+(k==='ArrowRight'?1:-1)+stones.length)%stones.length;MQ.sfx('tick');e.preventDefault()}
+  else if(k===' '){if(cursor>=0)toggle(cursor);e.preventDefault()}
+  else if(k==='Enter'){cast();e.preventDefault()}
+});
+MQ.autoplay=function(){
+  if(over||phase!=='pick')return;
+  if(sel.length===need()&&(function(){if(topic!=='fracadd')return stones[sel[0]].ok;return feq(sumF(parts()),cur.T)})()){cast();return}
+  sel=[];
+  if(topic!=='fracadd'){for(var i=0;i<stones.length;i++)if(stones[i].ok){toggle(i);return}}
+  else stones.forEach(function(s,i){if(feq(s.f,cur.B)||(!cur.sub&&feq(s.f,cur.A)))sel.push(i)});
+};
+
+// ---------- рисование ----------
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',PAPER2='#E6E1D3',GREEN='#00A95C',RED='#FF665E',FONT='"Dela Gothic One","Arial Black",sans-serif';
+var GLY=[[[0,0,0,1],[0,.3,.6,0],[0,.6,.6,.3]],[[0,0,0,1],[0,0,.6,.5],[.6,.5,0,1]],[[.3,0,.3,1],[0,.3,.6,.7],[.6,.3,0,.7]],[[0,0,.6,1],[.6,0,0,1]],[[.3,0,.3,1],[0,0,.3,.4],[.6,0,.3,.4]],[[0,0,0,1],[.6,0,.6,1],[0,0,.6,1]],[[.3,0,.3,1],[.3,.5,.6,.2],[.3,.5,0,.8]]];
+var dots=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.2)';x.beginPath();x.arc(4,4,1.6,0,7);x.fill();return c})(),dotPat=null;
+var RX=/(−?\d+)\/(\d+)/g;
+function txt(s,x,y,size,maxW,col,mis){
+  s=String(s);var parts=[],m,last=0;RX.lastIndex=0;
+  while((m=RX.exec(s))){if(m.index>last)parts.push({t:s.slice(last,m.index)});parts.push({n:m[1],d:m[2]});last=RX.lastIndex}
+  if(last<s.length)parts.push({t:s.slice(last)});
+  function meas(fs){var w=0;parts.forEach(function(p){if(p.n!=null){g.font=(fs*.62)+'px '+FONT;p.w=Math.max(g.measureText(p.n).width,g.measureText(p.d).width)+fs*.22}else{g.font=fs+'px '+FONT;p.w=g.measureText(p.t).width}w+=p.w});return w}
+  var fs=size,w=meas(fs);if(maxW&&w>maxW){fs=fs*maxW/w;w=meas(fs)}
+  g.textAlign='center';g.textBaseline='middle';
+  for(var pass=mis?0:1;pass<2;pass++){
+    var cx=x-w/2,dx=pass?0:fs*.05,dy=pass?0:fs*.04;g.fillStyle=pass?col:PINK;if(!pass)g.globalCompositeOperation='multiply';
+    parts.forEach(function(p){var mx=cx+p.w/2+dx;if(p.n!=null){var f=fs*.62;g.font=f+'px '+FONT;g.fillText(p.n,mx,y+dy-f*.6);g.fillText(p.d,mx,y+dy+f*.66);g.fillRect(mx-p.w/2+fs*.05,y+dy-fs*.04,p.w-fs*.1,Math.max(2,fs*.075))}
+      else{g.font=fs+'px '+FONT;g.fillText(p.t,mx,y+dy+fs*.04)}cx+=p.w});
+    g.globalCompositeOperation='source-over';
+  }
+}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function ink(fill,lw){g.globalCompositeOperation='multiply';g.fillStyle=fill;g.fill();g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=lw||3;g.stroke()}
+function ease(t){t=Math.max(0,Math.min(1,t));return 1-Math.pow(1-t,3)}
+function mage(x,y,robe,trim,dir,t,hit,cast){
+  g.save();g.translate(x-hit*dir*40,y);g.scale(1.35,1.35);var sw=Math.sin(t/500)*3;
+  g.fillStyle='rgba(31,29,36,.2)';g.beginPath();g.ellipse(0,4,62,12,0,0,7);g.fill();
+  g.beginPath();g.moveTo(-18,-150);g.quadraticCurveTo(-40,-70,-58+sw,0);g.lineTo(58+sw,0);g.quadraticCurveTo(40,-70,18,-150);g.closePath();ink(robe);
+  g.save();g.clip();g.globalCompositeOperation='multiply';g.fillStyle=dotPat;g.fillRect(-60,-80,120,80);g.fillStyle=trim;g.fillRect(-60,-14,130,10);g.globalCompositeOperation='source-over';g.restore();
+  // капюшон и лицо в тени
+  g.beginPath();g.moveTo(-30,-138);g.quadraticCurveTo(-30,-205,6*dir,-215);g.quadraticCurveTo(34,-190,30,-138);g.closePath();ink(robe);
+  g.beginPath();g.ellipse(dir*4,-162,15,19,0,0,7);g.fillStyle=INK;g.fill();
+  g.fillStyle=trim;g.beginPath();g.arc(dir*4-6,-164,3,0,7);g.arc(dir*4+6,-164,3,0,7);g.fill();
+  // посох
+  var sa=cast?-.5:-.15;g.save();g.translate(dir*34,-110);g.rotate(dir*sa);g.strokeStyle=INK;g.lineWidth=7;g.beginPath();g.moveTo(0,90);g.lineTo(0,-60);g.stroke();
+  g.beginPath();g.arc(0,-70,13+(cast?4:0),0,7);ink(trim);g.restore();
+  g.strokeStyle=INK;g.lineWidth=14;g.lineCap='round';g.beginPath();g.moveTo(dir*8,-120);g.lineTo(dir*30,-104);g.stroke();g.strokeStyle=robe;g.lineWidth=9;g.stroke();
+  g.restore();
+}
+function staffTip(dir,x){return {x:x+dir*34+Math.sin(dir*.15)*70,y:-110-62+470}}
+function pie(cx,cy,r,num,den,fill,L,alpha){
+  // num/den заполнено, сектора по L
+  var v=num/den,a0=-Math.PI/2;
+  if(v>0){g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,r,a0,a0+Math.min(1,v)*6.2832);g.closePath();g.globalCompositeOperation='multiply';g.fillStyle=fill;g.fill();g.globalCompositeOperation='source-over'}
+  if(L&&L<=24){g.strokeStyle='rgba(31,29,36,'+(alpha||.45)+')';g.lineWidth=1.5;for(var i=0;i<L;i++){var a=a0+i/L*6.2832;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);g.stroke()}}
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.arc(cx,cy,r,0,7);g.stroke();
+}
+function glyph(k,x,y,s,col){var G=GLY[k];g.strokeStyle=col;g.lineWidth=4;g.lineCap='round';G.forEach(function(l){g.beginPath();g.moveTo(x+(l[0]-.3)*s,y+(l[1]-.5)*s);g.lineTo(x+(l[2]-.3)*s,y+(l[3]-.5)*s);g.stroke()})}
+var last=0;
+function frame(t){
+  var now=performance.now(),dt=Math.min(50,t-(last||t))/1000;last=t;
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  var lx0=-ox/sc-4,lx1=(innerWidth-ox)/sc+4,ly0=-oy/sc-4,ly1=(innerHeight-oy)/sc+4;
+  if(!dotPat)dotPat=g.createPattern(dots,'repeat');
+  // фон: луна, башни замка синей краской
+  g.fillStyle='#E3E2EA';g.fillRect(lx0,ly0,lx1-lx0,470-ly0);g.fillStyle=dotPat;g.fillRect(lx0,ly0,lx1-lx0,470-ly0);
+  g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.beginPath();g.arc(160,150,70,0,7);g.fill();
+  g.fillStyle='rgba(0,104,168,.35)';
+  for(var bx=Math.floor(lx0/90)*90;bx<lx1;bx+=90){var hgt=90+((bx*7919)%130+130)%130;g.fillRect(bx,470-hgt,70,hgt);g.beginPath();g.moveTo(bx-6,470-hgt);g.lineTo(bx+35,470-hgt-50);g.lineTo(bx+76,470-hgt);g.fill()}
+  g.globalCompositeOperation='source-over';
+  // пол
+  g.fillStyle=PAPER2;g.fillRect(lx0,470,lx1-lx0,ly1-470);g.strokeStyle='rgba(31,29,36,.3)';g.lineWidth=2;
+  for(var fy=470,k2=0;fy<ly1;fy+=26+k2*8,k2++){g.beginPath();g.moveTo(lx0,fy);g.lineTo(lx1,fy);g.stroke()}
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(lx0,470);g.lineTo(lx1,470);g.stroke();
+  hitE*=.9;hitP*=.9;
+  mage(150,470,BLUE,YEL,1,t,hitP,phase==='cast');
+  mage(1150,470,INK,GREEN,-1,t+900,hitE,!!orb);
+  if(cur){
+    // щит тёмного мага
+    var bk=breakT?ease((now-breakT)/500):0;
+    if(bk<1){g.save();g.globalAlpha=1-bk;var rr2=SHIELD.r*(1+bk*.4);
+      g.strokeStyle=INK;g.lineWidth=2;g.setLineDash([6,8]);g.beginPath();g.arc(SHIELD.x,SHIELD.y,rr2+18+Math.sin(t/300)*2,t/2000,t/2000+6.283);g.stroke();g.setLineDash([]);
+      g.beginPath();g.arc(SHIELD.x,SHIELD.y,rr2,0,7);g.fillStyle=PAPER;g.fill();
+      if(topic==='fracadd')pie(SHIELD.x,SHIELD.y,rr2,cur.T[0],cur.T[1],'rgba(0,104,168,.75)',cur.T[1],.6);
+      else{g.globalCompositeOperation='multiply';g.fillStyle='rgba(0,104,168,.35)';g.beginPath();g.arc(SHIELD.x,SHIELD.y,rr2,0,7);g.fill();g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=3;g.stroke()}
+      // табличка силы
+      var pw=topic==='fracadd'?96:118;g.fillStyle=INK;rr(SHIELD.x-pw/2+5,SHIELD.y-170+6,pw,78,10);g.fill();g.fillStyle=YEL;rr(SHIELD.x-pw/2,SHIELD.y-170,pw,78,10);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+      txt(topic==='fracadd'?fs(cur.T):'?',SHIELD.x,SHIELD.y-131,46,pw-18,INK,true);
+      g.restore()}
+    // круг заклинания
+    var ps=topic==='fracadd'?parts():[],S=ps.length?sumF(ps):[0,1],L=cur.T?cur.T[1]:1;ps.forEach(function(p){L=lcm(L,p[1])});
+    g.save();g.translate(SPELL.x,SPELL.y);g.rotate(t/4000);g.strokeStyle=INK;g.lineWidth=2;g.setLineDash([3,7]);g.beginPath();g.arc(0,0,SPELL.r+16,0,7);g.stroke();g.setLineDash([]);
+    for(var gi=0;gi<6;gi++){var ga=gi/6*6.283;glyph(gi%GLY.length,Math.cos(ga)*(SPELL.r+34),Math.sin(ga)*(SPELL.r+34),18,'rgba(255,72,176,.8)')}g.restore();
+    g.beginPath();g.arc(SPELL.x,SPELL.y,SPELL.r,0,7);g.fillStyle=PAPER;g.fill();
+    if(topic==='fracadd'){
+      if(level<2||phase==='cast'){pie(SPELL.x,SPELL.y,SPELL.r,S[0],S[1],flt(cur.T,S)?RED:PINK,L,.5);
+        var ta=-Math.PI/2+cur.T[0]/cur.T[1]*6.2832;g.strokeStyle=BLUE;g.lineWidth=6;g.beginPath();g.moveTo(SPELL.x+Math.cos(ta)*(SPELL.r-14),SPELL.y+Math.sin(ta)*(SPELL.r-14));g.lineTo(SPELL.x+Math.cos(ta)*(SPELL.r+12),SPELL.y+Math.sin(ta)*(SPELL.r+12));g.stroke()}
+      else{g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.arc(SPELL.x,SPELL.y,SPELL.r,0,7);g.stroke()}
+      var eq=ps.length?ps.map(fs).join(' + '):'';
+      if(eq){g.fillStyle=PAPER;rr(SPELL.x-80,SPELL.y-30,160,60,10);g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();txt(eq,SPELL.x,SPELL.y,30,148,INK,false)}
+    }else{g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.arc(SPELL.x,SPELL.y,SPELL.r,0,7);g.stroke();
+      if(sel.length){txt(stones[sel[0]].label,SPELL.x,SPELL.y,40,SPELL.r*1.6,INK,true)}}
+    // кнопка заклинания
+    var ready=sel.length===need()&&phase==='pick',pulse=ready?1+Math.sin(t/160)*.04:1;
+    g.save();g.translate(CAST.x,CAST.y);g.scale(pulse,pulse);g.fillStyle=INK;rr(-CAST.w/2+4,-CAST.h/2+5,CAST.w,CAST.h,10);g.fill();g.fillStyle=ready?PINK:PAPER2;rr(-CAST.w/2,-CAST.h/2,CAST.w,CAST.h,10);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+    g.fillStyle=ready?INK:'rgba(31,29,36,.45)';g.font='24px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(T('Колдовать','Cast'),0,2);g.restore();
+    // руны-камни
+    stones.forEach(function(s,i){var p=stoneXY(i,stones.length),on=sel.indexOf(i)>=0,hov=cursor===i&&phase==='pick',lift=on?-30:hov?-8:0,bob=Math.sin(t/700+i)*3;
+      g.save();g.translate(p.x,p.y+lift+bob);g.rotate((i%2?1:-1)*.03);
+      g.fillStyle=INK;rr(-70+6,-58+7,140,116,16);g.fill();g.fillStyle=on?YEL:PAPER;rr(-70,-58,140,116,16);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+      g.globalCompositeOperation='multiply';g.fillStyle=dotPat;rr(-70,-58,140,116,16);g.fill();g.globalCompositeOperation='source-over';
+      glyph(s.glyph,-44,-28,22,PINK);g.fillStyle=INK;g.font='14px '+FONT;g.textAlign='right';g.textBaseline='top';g.fillText(String(i+1),60,-50);
+      txt(s.label,6,8,50,118,INK,true);g.restore();
+      if(on){g.strokeStyle='rgba(255,72,176,.7)';g.lineWidth=3;g.setLineDash([8,8]);g.beginPath();g.moveTo(p.x,p.y-90);g.quadraticCurveTo((p.x+SPELL.x)/2,SPELL.y+40,SPELL.x,SPELL.y+SPELL.r);g.stroke();g.setLineDash([])}
+    });
+  }
+  // луч заклинания
+  if(beam){var be=(now-beam.t0)/420,x1=SPELL.x+SPELL.r,y1=SPELL.y,x2=SHIELD.x-SHIELD.r,y2=SHIELD.y;
+    if(be>1.3)beam=null;else{var e=Math.min(1,be),ex=x1+(x2-x1)*e,ey=y1+(y2-y1)*e-Math.sin(e*Math.PI)*50;
+      g.lineCap='round';g.strokeStyle=INK;g.lineWidth=14;g.beginPath();g.moveTo(x1,y1);g.quadraticCurveTo((x1+ex)/2,Math.min(y1,ey)-40*e,ex,ey);g.stroke();g.strokeStyle=PINK;g.lineWidth=9;g.stroke();g.strokeStyle=YEL;g.lineWidth=3;g.stroke();
+      g.beginPath();g.arc(ex,ey,16,0,7);ink(YEL)}}
+  // ответный удар тёмного мага
+  if(orb){var oe=(now-orb.t0)/650;if(oe>1)orb=null;else{var orx=SHIELD.x-40+(200-SHIELD.x+40)*oe,ory=330-Math.sin(oe*Math.PI)*120;g.beginPath();g.arc(orx,ory,20,0,7);ink(GREEN);g.beginPath();g.arc(orx,ory,9,0,7);g.fillStyle=INK;g.fill()}}
+  // осколки щита
+  for(var i=shards.length-1;i>=0;i--){var d=shards[i];if(!MQ.paused){d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=600*dt;d.r+=d.vr*dt;d.l-=dt}
+    if(d.l<=0){shards.splice(i,1);continue}g.save();g.translate(d.x,d.y);g.rotate(d.r);g.beginPath();g.moveTo(0,-18);g.lineTo(14,10);g.lineTo(-12,8);g.closePath();ink(d.c,2);g.restore()}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+MQ.menu({
+  title:{ru:'Дуэль магов',en:'Wizard Duel'},
+  intro:{ru:'Тёмный маг закрылся щитом, сила щита дробь. Собери из рун заклинание ровно такой силы: больше отразится, меньше не пробьёт.',en:'The dark wizard hides behind a shield whose power is a fraction. Build a spell from runes with exactly that power: too much bounces back, too little won’t break it.'},
+  original:{id:'fracadd',ru:'Дроби с разными знаменателями',en:'Adding unlike fractions',hint:'1/3 + 1/4'},
+  play:{ru:'В бой',en:'Duel!'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="duel"><\/script>')</script>
+</body>
+</html>

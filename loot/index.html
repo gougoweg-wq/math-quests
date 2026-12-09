@@ -1,32 +1,285 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Добыча пиратов</title><link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Exo+2:wght@600;800&display=swap" rel="stylesheet">
-<style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;color:#fff4dc;font:800 20px "Exo 2",system-ui,sans-serif;user-select:none;touch-action:manipulation;background:radial-gradient(ellipse at 50% 0,#3a6b8f,#0d2236 70%)}
-#deck{position:fixed;left:0;right:0;bottom:0;height:62%;background:repeating-linear-gradient(90deg,#7a4a24 0 70px,#6a3e1d 70px 72px),#7a4a24;box-shadow:inset 0 30px 40px #0007}
-#top{position:fixed;top:10px;left:50%;transform:translateX(-50%);text-align:center;width:min(760px,94vw);z-index:2}
-#ord{font:400 clamp(28px,5.4vw,44px) "Pirata One",serif;background:#f2e2b8;color:#3a2210;border-radius:6px;padding:6px 18px;box-shadow:0 6px 0 #0005;display:inline-block}
-#ord b{color:#a3201a}#say{margin-top:8px;font-size:clamp(17px,2.8vw,22px);text-shadow:0 2px 6px #000}
-#piles{position:fixed;left:3vw;right:3vw;top:clamp(150px,27vh,200px);bottom:96px;display:flex;gap:10px;justify-content:center;align-items:flex-end;z-index:2}
-.p{flex:1;max-width:120px;display:flex;flex-wrap:wrap-reverse;align-content:flex-start;justify-content:center;gap:2px;padding:8px 4px;border:3px solid #0000;border-radius:10px;cursor:pointer;min-height:60px;transition:transform .15s,border-color .15s;background:#0002}
-.p.on{border-color:#ffd24a;background:#ffd24a33;transform:translateY(-10px)}.p.bad{border-color:#ff5a4a}
-.c{width:clamp(14px,2.2vw,22px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a8,#f2b31b 50%,#9a6a08);box-shadow:0 1px 0 #5a3d05}
-.lab{width:100%;text-align:center;font-size:15px;color:#ffe9a8}
-#bar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:#1a0f06d9;padding:8px 10px;border-radius:10px;z-index:3}
-button{font:800 22px "Exo 2";border:0;border-radius:8px;height:54px;min-width:54px;color:#3a2210;background:linear-gradient(#ffe08a,#e2a92a);cursor:pointer}#n{min-width:150px;text-align:center;font-size:20px}#take{padding:0 22px;background:linear-gradient(#7be08a,#2a9a4a);color:#fff}
-#gold{position:fixed;top:12px;right:14px;font:400 30px "Pirata One",serif;color:#ffd24a;z-index:3}
-#ov{position:fixed;inset:0;display:grid;place-items:center;background:#0009;z-index:9;padding:14px}#bx{background:#f2e2b8;color:#3a2210;border-radius:10px;padding:20px 28px;text-align:center;max-width:480px}#bx h1{margin:0 0 6px;font:400 46px "Pirata One",serif;color:#a3201a}#bx p{margin:5px 0}#bx button{margin-top:10px;padding:0 30px}[hidden]{display:none!important}</style></head><body>
-<div id="deck"></div><div id="gold">0 ☠</div><div id="top"><div id="ord"></div><div id="say"></div></div><div id="piles"></div>
-<div id="bar"><button id="m">−</button><div id="n"></div><button id="p">+</button><button id="take">Забрать</button></div>
-<div id="ov"><div id="bx"><h1>Добыча пиратов</h1><p>Капитан говорит, какая часть сундука твоя.</p><p>1. Раздели монеты на равные кучки кнопками − и +.</p><p>2. Выбери столько кучек, сколько велено, и забери.</p><button id="go">На абордаж!</button></div></div>
-<script src="../kit.js?v=1" data-pause></script>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Добыча пиратов</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#sign{position:absolute;left:50%;top:max(58px,8vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(24px,4.4vh,46px)/1.1 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop);max-width:72vw;text-align:center}
+#sign.long{white-space:normal;font-size:clamp(20px,3.4vh,34px);width:max-content}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#step{position:absolute;left:50%;bottom:max(8px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);font:800 clamp(13px,2.2vh,17px)/1.25 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:5px 12px;pointer-events:none;white-space:nowrap}
+#step:empty{display:none}#step b{background:var(--yellow);padding:0 4px;border-radius:4px}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#pips{display:flex;gap:4px}#pips i{width:14px;height:11px;border-radius:2px;border:2px solid var(--paper)}#pips i.ok{background:var(--yellow);border-color:var(--yellow)}#pips i.miss{background:var(--paper);border-color:var(--paper)}#pips i.now{border-color:var(--pink);background:var(--pink)}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="loot"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="step"></div>
+  <div id="hud"><div class="box"><span id="lblChest"></span><span id="pips"></span></div><div class="box"><span id="lblGold"></span><b id="score">0</b></div></div>
+</div>
 <script>
-let R=[[20,3,4],[30,2,5],[60,7,10],[28,3,4],[40,5,8],[25,3,5],[36,5,9],[64,3,8]];let r=0,k=1,sel=new Set(),gold=0,tries=0;const $=i=>document.getElementById(i);
-function draw(){const[N,a,b]=R[r],box=$('piles');box.innerHTML='';const eq=N%k===0,per=Math.floor(N/k);$('n').textContent=k===1?'1 сундук':k+' кучек';
-for(let i=0;i<k;i++){const d=document.createElement('div');d.className='p'+(sel.has(i)?' on':'');const cnt=eq?per:(i<N%k?per+1:per);for(let j=0;j<cnt;j++){const c=document.createElement('i');c.className='c';d.append(c)}const l=document.createElement('div');l.className='lab';l.textContent=cnt;d.append(l);d.onclick=()=>{sel.has(i)?sel.delete(i):sel.add(i);draw()};box.append(d)}
-if(!eq)$('say').textContent='Кучки неравные: '+N+' не делится на '+k+'. Капитан не одобрит.';else $('say').textContent=sel.size?'Выбрано кучек: '+sel.size+', монет: '+sel.size*per:'Раздели на равные кучки и выбери свою долю.'}
-function start(){const[N,a,b]=R[r];k=1;sel.clear();tries=0;$('ord').innerHTML='Твоя доля: <b>'+a+'/'+b+'</b> от '+N+' монет';draw()}
-$('m').onclick=()=>{if(k>1){k--;sel.clear();draw()}};$('p').onclick=()=>{if(k<12){k++;sel.clear();draw()}};
-$('take').onclick=()=>{const[N,a,b]=R[r],per=N/k;if(N%k||k!==b){tries++;MQ.bad();$('say').textContent=N%k?'Сначала равные кучки!':'Знаменатель '+b+': на сколько кучек делим сундук?';return}if(sel.size!==a){tries++;MQ.bad();$('say').textContent='Числитель '+a+': сколько кучек берём?';document.querySelectorAll('.p').forEach(e=>e.classList.add('bad'));setTimeout(()=>{sel.clear();draw();$('say').textContent='Числитель '+a+': выбери '+a+' кучки'},700);return}
-const got=a*per;gold+=got;MQ.good();$('gold').textContent=gold+' ☠';$('say').textContent=a+'/'+b+' от '+N+' = '+N+' : '+b+' · '+a+' = '+got+' монет!';$('take').disabled=true;setTimeout(()=>{$('take').disabled=false;r++;if(r<R.length)start();else{$('ov').hidden=false;$('bx').innerHTML='<h1>Сундук поделён!</h1><p>Твоя добыча: '+gold+' монет</p><button onclick="location.reload()">Ещё раз</button>'}},1900)};
-const ORIG=R;function makeR(l){const X=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),out=[];while(out.length<8){const b=l===0?X(2,5):l===1?X(2,10):X(4,12),N=b*(l===0?X(2,5):l===1?X(3,8):X(4,10)),a=X(1,b-1);if(out.some(o=>o[0]===N&&o[2]===b))continue;out.push([N,a,b])}return out}
-// Меню вместо стартовой карточки: доли урока или новые сундуки нужной сложности
-$('ov').hidden=true;MQ.menu({title:'🏴‍☠️ Добыча пиратов',intro:'Капитан говорит, какая часть сундука твоя. Раздели монеты на равные кучки и забери свои.',original:['orig','⭐ Как в уроке'],topics:[['gen','🎲 Новые сундуки']],play:'На абордаж! ▶',onStart:(t,l)=>{R=t==='orig'?ORIG:makeR(l);r=0;gold=0;start()}});window.__g={get r(){return r},get gold(){return gold},setK:v=>{k=v;sel.clear();draw()},pick:a=>{sel=new Set(a);draw()}};
-</script></body></html>
+/* Добыча пиратов. Капитан: «твоя доля a/b от N монет». На палубе b мешков (по числу пиратов).
+   1) Насыпь в первый мешок столько монет, сколько должно быть в каждом (держи сундук / пробел, клик по мешку убирает монету),
+      и раздай остальным поровну. Сундук опустел ровно: N ÷ b угадано. Остались монеты или не хватило: ошибка, объяснение.
+   2) Забери a мешков в свою шлюпку. Другие темы: мешки с ответами едут по палубе, опусти крюк на верный. */
+(function(){
+var T=MQ.t, VW=1280, VH=720;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), sign=document.getElementById('sign'), stepEl=document.getElementById('step');
+var sc=1,ox=0,oy=0,dpr=1;
+cv.setAttribute('aria-label',T('Палуба пиратского корабля: сундук с монетами, мешки и шлюпка','Pirate ship deck: a treasure chest, sacks and a rowing boat'));
+document.getElementById('lblChest').textContent=T('Сундуки','Chests');
+document.getElementById('lblGold').textContent=T('Очки','Score');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2}
+addEventListener('resize',resize);resize();
+
+/*GEN*/
+function R(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function gcd(a,b){while(b){var t=a%b;a=b;b=t}return a}
+var LESSON=[[20,3,4],[30,2,5],[28,3,4],[25,3,5],[40,5,8],[64,3,8],[60,7,10],[36,5,9]]; // [N, a, b]
+function shareList(l,n){
+  var out=LESSON.filter(function(x){return l===0?x[2]<=5:l===1?x[2]===8||x[2]===4:x[2]>=8}).slice(0,3);
+  var k=0;while(out.length<n&&k++<500){
+    var b=l===0?R(2,5):l===1?R(3,8):R(6,12),per=l===0?R(2,6):l===1?R(3,8):R(4,10),a=l===0&&Math.random()<.5?1:R(1,b-1);
+    if(l>0&&a===1)a=R(2,b-1);if(gcd(a,b)>1)continue;var N=b*per;
+    if(out.some(function(x){return x[0]===N&&x[2]===b}))continue;out.push([N,a,b]);
+  }
+  // от простого к трудному: меньше пиратов и монет сначала
+  return out.sort(function(x,y){return (x[2]*3+x[0]/10)-(y[2]*3+y[0]/10)}).map(function(x){return {cut:true,N:x[0],a:x[1],b:x[2],per:x[0]/x[2],ans:x[0]/x[2]*x[1]}});
+}
+/*END GEN*/
+
+// ---------- состояние ----------
+var DECK=520,CHEST={x:165,y:DECK},BOAT={x:1090,y:648},HOOKX=640,BTN={x:470,y:640,w:230,h:52};
+var topic='share',level=0,list=[],idx=0,prob=null,mode='share',phase='idle',score=0,correct=0,firstTry=true,over=true,marks=[],NN=8;
+var sacks=[],coins=[],chest=0,k1=0,pouring=false,pourT=0,pourN=0,dealQ=[],dealT=0,taken=0,boatCoins=0,hook=null,wobble=0,cursor=-1;
+function makeGeneric(){var p=MQ.make(topic,level);p.choices=p.choices.map(function(c){return c+(p.unit||'')});p.ans=p.ans+(p.unit||'');return p}
+function rampWt(p){var q=String(p.q),d=(q.match(/\d/g)||[]).length,f=0;q.replace(/\/(\d+)/g,function(_,x){f+=+x/3});return d+f+String(p.ans).length*.5}
+function genericList(){var a=[],seen={},k=0;while(a.length<NN&&k++<200){var p=makeGeneric();if(seen[p.q]&&k<150)continue;seen[p.q]=1;a.push(p)}return a.sort(function(x,y){return rampWt(x)-rampWt(y)})}
+function plural(n,a,b,c){var m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
+function fracHTML(s){return MQ.esc(s).replace(/(−?\d+)\/(\d+)/g,'<span class="mq-frac"><i>$1</i><i>$2</i></span>')}
+function setText(){
+  if(mode!=='share'){sign.className=prob.q.length>16?'long':'';sign.innerHTML=fracHTML(prob.q)+(/\?|=/.test(prob.q)?'':' = ?');
+    stepEl.innerHTML=T('Мешки едут по палубе. Кликни или жми пробел, когда верный мешок под крюком','Sacks slide along the deck. Click or press Space when the right sack is under the hook');return}
+  sign.className='';sign.innerHTML=T('Твоя доля: ','Your share: ')+fracHTML(prob.a+'/'+prob.b)+T(' от ',' of ')+prob.N+T(' монет',' coins');
+  stepEl.innerHTML=phase==='pour'||phase==='deal'?T('Шаг 1. Насыпь в первый мешок долю одного пирата: держи сундук (или пробел). Клик по мешку: минус монета. Потом «Раздать»','Step 1. Fill the first sack with one pirate’s share: hold the chest (or Space). Click the sack to take a coin out. Then press “Share out”')
+    :phase==='take'?T('Шаг 2. Забери в шлюпку ','Step 2. Load ')+'<b>'+prob.a+'</b>'+T(' '+plural(prob.a,'мешок','мешка','мешков'),' '+(prob.a===1?'sack':'sacks')+' into your boat'):'';
+}
+function sackX(i,n){var sp=Math.min(112,760/n);return 820-sp*n/2+sp*(i+.5)}
+function newChest(){
+  prob=list[idx];mode=prob.cut?'share':'crane';firstTry=true;coins=[];dealQ=[];taken=0;boatCoins=0;hook=null;k1=0;pouring=false;cursor=-1;
+  if(mode==='share'){chest=prob.N;sacks=[];for(var i=0;i<prob.b;i++)sacks.push({n:0,x:sackX(i,prob.b),taken:0,bad:false});phase='pour'}
+  else{var lab=MQ.Gen.shuffle(prob.choices.slice(0,4));sacks=lab.map(function(v,i){return {label:v,ok:MQ.Gen.check(prob,v)||v===prob.ans,base:640+(i-1.5)*200,x:0,taken:0,drop:0}});phase='crane';chest=0}
+  sign.classList.add('swap');setTimeout(function(){setText();sign.classList.remove('swap')},120);drawPips();
+}
+function startRound(t,l){
+  topic=t;level=l;idx=0;score=0;correct=0;marks=[];over=false;NN=t==='share'?8:10;
+  list=t==='share'?shareList(l,NN):genericList();
+  document.getElementById('score').textContent=0;newChest();
+}
+function drawPips(){var h='';for(var i=0;i<NN;i++)h+='<i class="'+(marks[i]||(i===idx&&!over?'now':''))+'"></i>';document.getElementById('pips').innerHTML=h}
+function L2S(x,y){return {x:ox+x*sc,y:oy+y*sc}}
+function flyCoin(x1,y1,x2,y2,delay,onLand){var o={x1:x1,y1:y1,x2:x2,y2:y2,t0:performance.now()+(delay||0),done:false};coins.push(o);setTimeout(function(){o.done=true;if(onLand)onLand()},(delay||0)+260)} // приземление по таймеру, кадр только рисует
+
+// ---------- насыпать и раздать ----------
+function addCoin(){if(phase!=='pour'||chest<=0)return;chest--;k1++;flyCoin(CHEST.x,DECK-90,sacks[0].x,DECK-60,0,function(){sacks[0].n++});MQ.sfx('tick')}
+function takeCoin(){if(phase!=='pour'||k1<=0||sacks[0].n<=0)return;k1--;sacks[0].n--;chest++;flyCoin(sacks[0].x,DECK-60,CHEST.x,DECK-90,0,null);MQ.sfx('tick')}
+function deal(){
+  if(phase!=='pour'||over||MQ.paused||k1<=0||coins.some(function(c){return !c.done}))return;
+  phase='deal';setText();var d=0,step=Math.max(18,Math.min(70,1300/(k1*(prob.b-1)||1)));
+  for(var i=1;i<prob.b;i++)for(var j=0;j<k1;j++){(function(s){if(chest>0){chest--;flyCoin(CHEST.x,DECK-90,s.x,DECK-60,d,function(){s.n++;if(Math.random()<.4)MQ.sfx('tick')})}d+=step})(sacks[i])}
+  setTimeout(dealt,d+450);
+}
+function dealt(){
+  if(over)return;var p=prob,s=L2S(640,330),ok=chest===0&&sacks.every(function(x){return x.n===p.per});
+  if(ok){phase='take';MQ.sfx('combo');MQ.float(s.x,s.y,p.N+' ÷ '+p.b+' = '+p.per);MQ.burst(s.x,s.y,16);setText();return}
+  firstTry=false;sacks.forEach(function(x){x.bad=x.n!==p.per});
+  MQ.float(s.x,s.y,chest>0?T('Осталось '+chest+' '+plural(chest,'монета','монеты','монет'),chest+' coins left over'):T('Монет не хватило!','Not enough coins!'),true);
+  MQ.bad(s.x,s.y+60*sc,{answer:p.N+' ÷ '+p.b+' = '+p.per,explain:T('В каждом мешке должно быть по ','Each sack needs ')+p.per+T(': ',' coins: ')+p.per+' × '+p.b+' = '+p.N,ms:3600});
+  phase='wait';stepEl.innerHTML='';
+  setTimeout(function(){if(over)return;chest=p.N;k1=0;sacks.forEach(function(x){x.n=0;x.bad=false});phase='pour';setText()},2200);
+}
+function take(i){
+  var s=sacks[i];if(phase!=='take'||!s||s.taken||over||MQ.paused)return;s.taken=performance.now();taken++;MQ.sfx('pop');
+  setTimeout(function(){boatCoins+=s.n;MQ.sfx('tick')},420);
+  if(taken>=prob.a){phase='won';setTimeout(won,560)}
+}
+function won(){
+  if(over)return;var s=L2S(BOAT.x,BOAT.y-90),r=MQ.good(s.x,s.y,{points:10});score+=r.points;if(firstTry)correct++;marks[idx]=firstTry?'ok':'miss';
+  document.getElementById('score').textContent=score;MQ.hitstop(70);
+  if(mode==='share')MQ.float(s.x,s.y-50*sc,prob.N+' ÷ '+prob.b+' × '+prob.a+' = '+prob.ans);
+  stepEl.innerHTML='';drawPips();setTimeout(next,1300);
+}
+function next(){idx++;if(idx>=NN){over=true;phase='idle';drawPips();MQ.result({correct:correct,total:NN,score:score,title:correct>=NN-1?T('Сундуки поделены честно','Every chest shared fairly'):T('Добыча поделена','Loot shared')});return}newChest()}
+
+// ---------- кран (другие темы) ----------
+function under(){var best=-1,bd=1e9;sacks.forEach(function(s,i){var d=Math.abs(s.x-HOOKX);if(!s.taken&&d<bd){bd=d;best=i}});return bd<75?best:-1}
+function dropHook(){
+  if(phase!=='crane'||hook||over||MQ.paused)return;var i=under();hook={t0:performance.now(),i:i};MQ.sfx('whoosh');
+  setTimeout(function(){
+    if(over)return;var s=sacks[i],sp=L2S(HOOKX,DECK-120);
+    if(i<0){hook=null;MQ.sfx('thud');return}
+    if(s.ok){s.taken=performance.now();boatCoins=0;phase='won';hook=null;setTimeout(won,500)}
+    else{firstTry=false;s.drop=performance.now();MQ.bad(sp.x,sp.y,{answer:prob.ans,explain:prob.explain});setTimeout(function(){hook=null},500)}
+  },420);
+}
+
+// ---------- ввод ----------
+function toL(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+function sackAt(m){for(var i=0;i<sacks.length;i++){var s=sacks[i];if(!s.taken&&Math.abs(m.x-s.x)<Math.max(42,Math.min(56,380/sacks.length))&&m.y>DECK-150&&m.y<DECK+20)return i}return -1}
+function onBtn(m){return Math.abs(m.x-BTN.x)<BTN.w/2+6&&Math.abs(m.y-BTN.y)<BTN.h/2+6}
+cv.addEventListener('pointermove',function(e){var m=toL(e);cursor=phase==='take'?sackAt(m):-1});
+cv.addEventListener('pointerdown',function(e){
+  if(over)return;var m=toL(e);
+  if(phase==='pour'){if(onBtn(m)){deal();return}var i=sackAt(m);if(i===0){takeCoin();return}if(m.x<330&&m.y>DECK-200&&m.y<DECK+30){pouring=true;pourT=performance.now();pourN=0;addCoin()}return}
+  if(phase==='take'){take(sackAt(m));return}
+  if(phase==='crane')dropHook();
+});
+addEventListener('pointerup',function(){pouring=false});
+addEventListener('keydown',function(e){
+  if(over||document.querySelector('.mq-sheetwrap'))return;var k=e.key;
+  if(phase==='pour'){if(k===' '||k==='ArrowUp'||k==='+'){addCoin();e.preventDefault()}else if(k==='ArrowDown'||k==='Backspace'||k==='-'){takeCoin();e.preventDefault()}else if(k==='Enter'){deal();e.preventDefault()}}
+  else if(phase==='take'&&(k===' '||k==='Enter')){for(var i=0;i<sacks.length;i++)if(!sacks[i].taken){take(i);break}e.preventDefault()}
+  else if(phase==='crane'&&(k===' '||k==='Enter'||k==='ArrowDown')){dropHook();e.preventDefault()}
+});
+MQ.autoplay=function(){
+  if(over)return;
+  if(phase==='pour'){if(coins.some(function(c){return !c.done}))return;if(k1<prob.per){var n=prob.per-k1;for(var i=0;i<n;i++)addCoin()}else if(k1>prob.per)takeCoin();else deal()}
+  else if(phase==='take'){for(var j=0;j<sacks.length;j++)if(!sacks[j].taken){take(j);return}}
+  else if(phase==='crane'&&!hook){var u=under();if(u>=0&&sacks[u].ok)dropHook()}
+};
+
+// ---------- рисование ----------
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',PAPER2='#E6E1D3',GREEN='#00A95C',RED='#FF665E',FONT='"Dela Gothic One","Arial Black",sans-serif';
+var dots=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.2)';x.beginPath();x.arc(4,4,1.6,0,7);x.fill();return c})(),dotPat=null;
+var RX=/(−?\d+)\/(\d+)/g;
+function txt(s,x,y,size,maxW,col,mis){
+  s=String(s);var parts=[],m,last=0;RX.lastIndex=0;
+  while((m=RX.exec(s))){if(m.index>last)parts.push({t:s.slice(last,m.index)});parts.push({n:m[1],d:m[2]});last=RX.lastIndex}
+  if(last<s.length)parts.push({t:s.slice(last)});
+  function meas(fs){var w=0;parts.forEach(function(p){if(p.n!=null){g.font=(fs*.62)+'px '+FONT;p.w=Math.max(g.measureText(p.n).width,g.measureText(p.d).width)+fs*.22}else{g.font=fs+'px '+FONT;p.w=g.measureText(p.t).width}w+=p.w});return w}
+  var fs=size,w=meas(fs);if(maxW&&w>maxW){fs=fs*maxW/w;w=meas(fs)}
+  g.textAlign='center';g.textBaseline='middle';
+  for(var pass=mis?0:1;pass<2;pass++){
+    var cx=x-w/2,dx=pass?0:fs*.05,dy=pass?0:fs*.04;g.fillStyle=pass?col:PINK;if(!pass)g.globalCompositeOperation='multiply';
+    parts.forEach(function(p){var mx=cx+p.w/2+dx;if(p.n!=null){var f=fs*.62;g.font=f+'px '+FONT;g.fillText(p.n,mx,y+dy-f*.6);g.fillText(p.d,mx,y+dy+f*.66);g.fillRect(mx-p.w/2+fs*.05,y+dy-fs*.04,p.w-fs*.1,Math.max(2,fs*.075))}
+      else{g.font=fs+'px '+FONT;g.fillText(p.t,mx,y+dy+fs*.04)}cx+=p.w});
+    g.globalCompositeOperation='source-over';
+  }
+}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function ink(fill,lw){g.globalCompositeOperation='multiply';g.fillStyle=fill;g.fill();g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=lw||3;g.stroke()}
+function ease(t){t=Math.max(0,Math.min(1,t));return 1-Math.pow(1-t,3)}
+function coin(x,y,r){g.beginPath();g.ellipse(x,y,r,r*.62,0,0,7);g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.fill();g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=2;g.stroke()}
+function sack(x,y,w,fill,col,label,sel){
+  var h=w*1.05*(.75+.25*fill);
+  g.fillStyle='rgba(31,29,36,.2)';g.beginPath();g.ellipse(x,y+2,w*.55,8,0,0,7);g.fill();
+  g.beginPath();g.moveTo(x-w*.18,y-h);g.quadraticCurveTo(x-w*.62,y-h*.55,x-w*.5,y-6);g.quadraticCurveTo(x,y+6,x+w*.5,y-6);g.quadraticCurveTo(x+w*.62,y-h*.55,x+w*.18,y-h);g.closePath();ink(col);
+  g.save();g.clip();g.globalCompositeOperation='multiply';g.fillStyle=dotPat;g.fillRect(x-w,y-h,w*2,h);g.globalCompositeOperation='source-over';g.restore();
+  g.beginPath();g.moveTo(x-w*.2,y-h);g.lineTo(x-w*.3,y-h-14);g.lineTo(x+w*.3,y-h-14);g.lineTo(x+w*.2,y-h);g.closePath();ink(col);
+  g.strokeStyle=INK;g.lineWidth=4;g.beginPath();g.moveTo(x-w*.22,y-h+2);g.lineTo(x+w*.22,y-h+2);g.stroke();
+  if(sel){g.strokeStyle=PINK;g.lineWidth=4;g.setLineDash([8,6]);g.beginPath();g.ellipse(x,y-h/2,w*.7,h*.75,0,0,7);g.stroke();g.setLineDash([])}
+  return h;
+}
+function boat(x,y,t){
+  var b=Math.sin(t/600)*4;g.save();g.translate(x,y+b);g.rotate(Math.sin(t/800)*.03);
+  g.beginPath();g.moveTo(-130,-30);g.lineTo(130,-30);g.quadraticCurveTo(110,30,60,34);g.lineTo(-60,34);g.quadraticCurveTo(-110,30,-130,-30);g.closePath();ink(PINK);
+  g.save();g.clip();g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.fillRect(-140,-30,280,20);g.globalCompositeOperation='source-over';g.restore();
+  var n=Math.min(boatCoins,40);for(var i=0;i<n;i++)coin(-90+(i%10)*20,-34-Math.floor(i/10)*8-(i%2)*3,10);
+  g.fillStyle=INK;rr(-58+4,-4+5,116,40,8);g.fill();g.fillStyle=PAPER;rr(-58,-4,116,40,8);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+  txt(String(boatCoins),0,16,28,100,INK,false);g.restore();
+}
+var last=0;
+function frame(t){
+  var now=performance.now();last=t;
+  // удержание сундука: сыплем всё быстрее
+  if(pouring&&phase==='pour'&&!MQ.paused){var el=now-pourT,want=Math.floor(el<350?0:(el-350)/1000*(3+el/600));if(want>pourN){pourN=want;addCoin()}}
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  var lx0=-ox/sc-4,lx1=(innerWidth-ox)/sc+4,ly0=-oy/sc-4,ly1=(innerHeight-oy)/sc+4;
+  if(!dotPat)dotPat=g.createPattern(dots,'repeat');
+  // небо, солнце, море на горизонте
+  g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.beginPath();g.arc(1130,150,60,0,7);g.fill();g.fillStyle='rgba(255,72,176,.45)';g.beginPath();g.arc(1138,158,60,0,7);g.fill();
+  g.fillStyle='#BFD7E4';g.fillRect(lx0,300,lx1-lx0,DECK-260);g.globalCompositeOperation='source-over';
+  // мачта, рея и парус
+  g.fillStyle=PAPER;g.strokeStyle=INK;g.lineWidth=3;g.fillRect(HOOKX-12,ly0,24,DECK-ly0);g.strokeRect(HOOKX-12,ly0-4,24,DECK-ly0+4);
+  g.beginPath();g.moveTo(HOOKX-260,170);g.quadraticCurveTo(HOOKX-210,300,HOOKX-230,380);g.lineTo(HOOKX-24,380);g.lineTo(HOOKX-24,170);g.closePath();g.fillStyle=PAPER;g.fill();g.stroke();
+  g.globalCompositeOperation='multiply';g.fillStyle=dotPat;g.fill();g.globalCompositeOperation='source-over';
+  g.fillStyle=INK;g.beginPath();g.arc(HOOKX-130,270,26,0,7);g.fill();g.strokeStyle=PAPER;g.lineWidth=5;g.beginPath();g.moveTo(HOOKX-150,250);g.lineTo(HOOKX-110,290);g.moveTo(HOOKX-110,250);g.lineTo(HOOKX-150,290);g.stroke();
+  g.strokeStyle=INK;g.lineWidth=10;g.beginPath();g.moveTo(HOOKX-20,200);g.lineTo(HOOKX+250,200);g.stroke();
+  // палуба: жёлтая + розовая краска = дерево
+  g.fillStyle='#F0C9A0';g.fillRect(lx0,DECK-24,lx1-lx0,70);g.strokeStyle='rgba(31,29,36,.45)';g.lineWidth=2;
+  for(var px=Math.floor(lx0/120)*120;px<lx1;px+=120){g.beginPath();g.moveTo(px,DECK-24);g.lineTo(px,DECK+46);g.stroke()}
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(lx0,DECK-24);g.lineTo(lx1,DECK-24);g.moveTo(lx0,DECK+10);g.lineTo(lx1,DECK+10);g.moveTo(lx0,DECK+46);g.lineTo(lx1,DECK+46);g.stroke();
+  // море снизу
+  g.fillStyle='#BFD7E4';g.fillRect(lx0,DECK+46,lx1-lx0,ly1-DECK-46);g.fillStyle=dotPat;g.fillRect(lx0,DECK+46,lx1-lx0,ly1-DECK-46);
+  g.strokeStyle='rgba(0,104,168,.6)';g.lineWidth=3;for(var w=0;w<4;w++){var wy=DECK+80+w*36;g.beginPath();for(var x=lx0;x<=lx1;x+=30)g.lineTo(x,wy+Math.sin(x/60+t/700+w)*5);g.stroke()}
+  boat(BOAT.x,BOAT.y,t);
+  if(prob){
+    if(mode==='share'){
+      // сундук
+      g.save();g.translate(CHEST.x,DECK);rr(-80,-80,160,80,8);ink(PINK);g.beginPath();g.moveTo(-80,-80);g.quadraticCurveTo(0,-150,80,-80);g.closePath();ink(PINK);
+      g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.fillRect(-80,-58,160,14);g.fillRect(-12,-80,24,80);g.globalCompositeOperation='source-over';
+      var heap=Math.min(chest,30);for(var i=0;i<heap;i++)coin(-50+(i*37%100),-90-Math.floor(i/6)*7,11);
+      g.fillStyle=PAPER;rr(-46,-40,92,34,6);g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();txt(String(chest),0,-23,26,84,INK,false);
+      if(phase==='pour'){g.strokeStyle=PINK;g.lineWidth=3;g.setLineDash([8,6]);rr(-92,-160,184,170,12);g.stroke();g.setLineDash([])}
+      g.restore();
+      // мешки
+      var sw=Math.min(84,760/prob.b-14);
+      sacks.forEach(function(s,i){
+        if(s.taken){var e=ease((now-s.taken)/450);if(e>=1)return;var x=s.x+(BOAT.x-s.x)*e,y=DECK+(BOAT.y-40-DECK)*e-Math.sin(e*Math.PI)*120;sack(x,y,sw,1,PAPER2,null,false);return}
+        var fill=prob.per?Math.min(1,s.n/prob.per):0,h=sack(s.x,DECK,sw,fill,s.bad?RED:i===0&&phase==='pour'?YEL:PAPER2,null,(phase==='take'&&cursor===i));
+        txt(String(s.n),s.x,DECK-h*.45,Math.min(32,sw*.45),sw*.8,INK,true);
+      });
+      if(phase==='pour'){var s0=sacks[0];g.fillStyle=INK;g.font='15px '+FONT;g.textAlign='center';g.fillText(T('МЕРКА','MEASURE'),s0.x,DECK+30)}
+      // кнопка «Раздать»
+      if(phase==='pour'){var ready=k1>0;g.fillStyle=INK;rr(BTN.x-BTN.w/2+4,BTN.y-BTN.h/2+5,BTN.w,BTN.h,10);g.fill();g.fillStyle=ready?PINK:PAPER2;rr(BTN.x-BTN.w/2,BTN.y-BTN.h/2,BTN.w,BTN.h,10);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+        g.fillStyle=ready?INK:'rgba(31,29,36,.45)';g.font='22px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(T('Раздать','Share out'),BTN.x,BTN.y+2)}
+    }else{
+      // кран и мешки с ответами
+      var hk=hook?(now-hook.t0)/420:0,hd=hook?Math.sin(Math.min(1,hk)*Math.PI*(hook.i>=0&&sacks[hook.i]&&sacks[hook.i].ok?.5:1)):0,hy=280+hd*150;
+      g.globalCompositeOperation='multiply';g.fillStyle='rgba(255,232,0,.5)';g.fillRect(HOOKX-75,DECK-180,150,190);g.globalCompositeOperation='source-over';
+      var spd=[.7,.85,1][level];
+      sacks.forEach(function(s,i){
+        if(s.taken){var e=ease((now-s.taken)/500);if(e>=1)return;var x2=s.x+(BOAT.x-s.x)*e,y2=DECK-40+(BOAT.y-80-DECK)*e-Math.sin(e*Math.PI)*160;sack(x2,y2,80,1,PAPER2,null,false);return}
+        if(!MQ.paused)s.x=s.base+Math.sin(t/1000*spd)*230;
+        var jump=s.drop?Math.max(0,1-(now-s.drop)/500):0,h=sack(s.x,DECK-jump*40,80,1,jump?RED:PAPER2,null,false);
+        g.fillStyle=INK;rr(s.x-58+4,DECK-h-84+5,116,62,9);g.fill();g.fillStyle=PAPER;rr(s.x-58,DECK-h-84,116,62,9);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+        txt(s.label,s.x,DECK-h-53,34,100,INK,true);
+      });
+      g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(HOOKX+0,200);g.lineTo(HOOKX,hy-30);g.stroke();
+      g.lineWidth=7;g.beginPath();g.arc(HOOKX,hy,18,0,Math.PI*1.2);g.stroke();
+    }
+    // монеты в полёте
+    for(var c=coins.length-1;c>=0;c--){var o=coins[c],e2=(now-o.t0)/260;if(e2<0)continue;if(e2>=1||o.done){coins.splice(c,1);continue}
+      coin(o.x1+(o.x2-o.x1)*e2,o.y1+(o.y2-o.y1)*e2-Math.sin(e2*Math.PI)*90,11)}
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+MQ.menu({
+  title:{ru:'Добыча пиратов',en:'Pirate Loot'},
+  intro:{ru:'Капитан говорит, какая часть сундука твоя. Раздели монеты поровну по мешкам и забери в шлюпку свои мешки.',en:'The captain tells you what fraction of the chest is yours. Share the coins equally between the sacks, then load your sacks into the boat.'},
+  original:{id:'share',ru:'Доля от сундука',en:'Your share of the chest',hint:{ru:'3/4 от 20 монет',en:'3/4 of 20 coins'}},
+  play:{ru:'На абордаж',en:'All aboard'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="loot"><\/script>')</script>
+</body>
+</html>

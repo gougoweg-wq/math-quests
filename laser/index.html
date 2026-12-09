@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Дробь от числа</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#sign{position:absolute;left:50%;top:max(58px,8vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(28px,5vh,52px)/1.1 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop);max-width:72vw;text-align:center}
+#sign.long{white-space:normal;font-size:clamp(20px,3.4vh,34px);width:max-content}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#sign small{display:block;margin-top:4px;font:800 clamp(12px,1.8vh,17px)/1.25 var(--body);text-shadow:none;color:var(--ink);white-space:normal}
+#sign small b{background:var(--yellow);padding:0 4px;border-radius:4px}
+#step{position:absolute;left:50%;bottom:max(8px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);font:800 clamp(13px,2.2vh,17px)/1.25 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:5px 12px;pointer-events:none;white-space:nowrap}
+#step:empty{display:none}#step b{background:var(--yellow);padding:0 4px;border-radius:4px}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#pips{display:flex;gap:4px}#pips i{width:13px;height:13px;border-radius:3px;border:2px solid var(--paper);transform:rotate(45deg)}#pips i.ok{background:var(--ok);border-color:var(--ok)}#pips i.miss{background:var(--yellow);border-color:var(--yellow)}#pips i.now{border-color:var(--pink);background:var(--pink)}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="laser"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="step"></div>
+  <div id="hud"><div class="box"><span id="lblFleet"></span><span id="pips"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+</div>
+<script>
+/* Дробь от числа. Внизу энергобрус = целое (число). Лазер режет его: игрок выбирает отметку на линейке,
+   лазер повторяет разрез через равные шаги. Ровно d частей = деление верное (a ÷ d).
+   Потом заряжаем пушку n частями (числитель) и сбиваем корабль с числом заряда.
+   Темы урока и «деление» идут через резку; остальные темы: корабли несут ответы, сбей верный. 10 кораблей. */
+(function(){
+var T=MQ.t, VW=1280, VH=720, N=10;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), sign=document.getElementById('sign');
+var sc=1,ox=0,oy=0,dpr=1;
+cv.setAttribute('aria-label',T('Лазерная пушка, энергобрус и вражеские корабли','Laser cannon, energy bar and enemy ships'));
+document.getElementById('lblFleet').textContent=T('Флот','Fleet');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2}
+addEventListener('resize',resize);resize();
+
+/*GEN*/
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t}return a||1}
+function R(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function pick(a){return a[R(0,a.length-1)]}
+var LESSON=[[1,2,40],[1,4,20],[3,4,20],[4,5,20],[2,3,30],[3,5,40],[5,8,24],[7,10,50],[6,5,80],[5,4,40],[7,5,20],[3,2,60]];
+function fracOf(n,d,a,T){
+  var part=a/d,ans=part*n,out=[ans],c=[part,ans+part,a-ans,n*d,ans-part,a+ans,ans*2,part*(n+1)];
+  for(var i=0;i<c.length&&out.length<4;i++)if(c[i]>0&&out.indexOf(c[i])<0)out.push(c[i]);
+  var k=0;while(out.length<4&&k++<50){var v=ans+R(-5,5);if(v>0&&out.indexOf(v)<0)out.push(v)}
+  return {cut:true,n:n,d:d,w:a,part:part,a:ans,ans:String(ans),choices:out.map(String),q:n+'/'+d+T(' от ',' of ')+a,
+    explain:a+' ÷ '+d+' = '+part+(n!==1?', '+part+' × '+n+' = '+ans:'')};
+}
+function lessonList(l,T){ // 10 задач: 4 из урока этого уровня + 6 новых по тем же правилам
+  var out=LESSON.slice(l*4,l*4+4).map(function(x){return fracOf(x[0],x[1],x[2],T)});
+  while(out.length<N){
+    var d,n,k;
+    if(l===0){d=pick([2,3,4,5,10]);n=Math.random()<.6?1:R(1,d-1);k=R(2,d===10?5:8)}
+    else if(l===1){d=pick([3,4,5,6,8,10]);n=R(1,d-1);k=R(3,d>6?8:10)}
+    else{d=pick([2,3,4,5,6,8]);n=R(2,d+3);if(n===d)n++;k=R(3,d>5?9:12)}
+    if(gcd(n,d)>1)continue;var a=d*k;
+    if(out.some(function(p){return p.n===n&&p.d===d&&p.w===a}))continue;
+    out.push(fracOf(n,d,a,T));
+  }
+  // от лёгкого к трудному: числитель 1, потом больше 1, потом больше целого; внутри по размеру целого
+  function wt(p){return (p.n>p.d?4:0)+(p.n>1?2:0)+p.w/40+p.d/10}
+  return out.sort(function(x,y){return wt(x)-wt(y)});
+}
+/*END GEN*/
+
+// ---------- состояние ----------
+var BX0=90,BX1=1010,BY=564,BH=56;
+var topic='fracof',level=0,list=[],idx=0,prob=null,mode='pick',phase='idle',score=0,correct=0,firstTry=true,over=true,marks=[];
+var cutTick=-1,ships=[],debris=[],beam=null,cutV=1,cuts=[],cutT=0,pieces=[],loaded=0,bars=1,flying=[],downZone=false,aim={x:640,y:300},target=-1,recoil=0,cutFail=null;
+var SLOTS=[{x:330,y:200},{x:950,y:200},{x:330,y:358},{x:950,y:358}],OMEGA=[.42,.55,.7];
+function cannon(){return mode==='cut'?{x:1140,y:628}:{x:640,y:640}}
+function rampWt(p){var q=String(p.q),d=(q.match(/\d/g)||[]).length,f=0;q.replace(/\/(\d+)/g,function(_,x){f+=+x/3});return d+f+String(p.ans).length*.5}
+function rampList(mk){var a=[],seen={},k=0;while(a.length<N&&k++<200){var p=mk();if(seen[p.q]&&k<150)continue;seen[p.q]=1;a.push(p)}return a.sort(function(x,y){return rampWt(x)-rampWt(y)})}
+function makeProb(){
+  if(topic==='div'){var p=MQ.make('div',level);var m=p.q.split(' ÷ '),a=+m[0],d=+m[1],r=fracOf(1,d,a,T);r.q=p.q;r.explain=p.explain;return r}
+  var q=MQ.make(topic,level);q.choices=q.choices.map(function(c){return c+(q.unit||'')});q.ans=q.ans+(q.unit||'');return q;
+}
+function stepText(){
+  if(mode!=='cut')return '';
+  var p=prob;
+  if(phase==='cut'||phase==='cutting')return T('Шаг 1. Разрежь ','Step 1. Cut ')+'<b>'+p.w+'</b>'+T(' на ',' into ')+'<b>'+p.d+'</b>'+T(' равных частей: кликни отметку на линейке',' equal parts: click a mark on the ruler');
+  if(phase==='load')return T('Шаг 2. Заряди пушку: кликни ','Step 2. Load the cannon: click ')+'<b>'+p.n+'</b>'+T(' '+plural(p.n,'часть','части','частей'),' '+(p.n===1?'part':'parts'));
+  return T('Шаг 3. Сбей корабль с числом заряда','Step 3. Shoot the ship that matches your charge');
+}
+function plural(n,a,b,c){var m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
+function setSign(){var h=MQ.esc(prob.q).replace(/(−?\d+)\/(\d+)/g,'<span class="mq-frac"><i>$1</i><i>$2</i></span>');
+  if(!/\?/.test(prob.q))h+=/=/.test(prob.q)?'':' = ?';sign.className=prob.q.length>16?'long':'';sign.innerHTML=h;document.getElementById('step').innerHTML=stepText();}
+function newProb(){
+  prob=list[idx];mode=prob.cut?'cut':'pick';firstTry=true;cuts=[];pieces=[];loaded=0;bars=1;flying=[];cutFail=null;target=-1;
+  cutV=Math.max(1,Math.round(prob.cut?prob.w/2:1));
+  var lab=MQ.Gen.shuffle(prob.choices.slice(0,4)),now=performance.now();
+  ships=lab.map(function(v,i){return {label:v,ok:MQ.Gen.check(prob,v)||v===prob.ans,slot:SLOTS[i],ph:Math.random()*6,x:0,y:0,born:now+i*120,hit:0,shield:0,dead:false,flee:0,col:[BLUE,PINK,YEL,BLUE][i]}});
+  phase=mode==='cut'?'cut':'aim';
+  sign.classList.add('swap');setTimeout(function(){setSign();sign.classList.remove('swap')},120);
+  drawPips();
+}
+function startRound(t,l){
+  topic=t;level=l;idx=0;score=0;correct=0;marks=[];over=false;debris=[];
+  list=t==='fracof'?lessonList(l,T):rampList(makeProb);
+  document.getElementById('score').textContent=0;newProb();
+}
+function drawPips(){var h='';for(var i=0;i<N;i++)h+='<i class="'+(marks[i]||(i===idx&&!over?'now':''))+'"></i>';document.getElementById('pips').innerHTML=h}
+
+// ---------- резка ----------
+function unit(){return (BX1-BX0)/prob.w}
+function vAt(x){return Math.max(1,Math.min(prob.w-1,Math.round((x-BX0)/unit())))}
+function doCut(){
+  if(phase!=='cut'||over||MQ.paused)return;var a=prob.w,v=cutV;cuts=[];cutTick=-1;for(var c=v;c<a;c+=v)cuts.push(c);
+  phase='cutting';cutT=performance.now();MQ.sfx('whoosh');setSign();
+  setTimeout(cutsDone,cuts.length*110+30); // логика не зависит от кадров
+}
+function cutsDone(){
+  if(phase!=='cutting'||over)return;
+  var a=prob.w,v=cutV,full=Math.floor(a/v),rem=a%v,cnt=full+(rem?1:0),sx=ox+(BX0+BX1)/2*sc,sy=oy+(BY-40)*sc;
+  pieces=[];for(var i=0;i<cnt;i++)pieces.push({from:i*v,to:Math.min(a,(i+1)*v),bar:0,used:false,bad:!(rem===0&&cnt===prob.d)||false});
+  if(rem===0&&cnt===prob.d){
+    phase='load';MQ.sfx('combo');MQ.float(sx,sy,a+' ÷ '+prob.d+' = '+v);MQ.burst(sx,sy,18);
+  }else{
+    firstTry=false;cutFail=performance.now();
+    MQ.float(sx,sy-30*sc,T('Получилось ','Got ')+cnt+(rem?T(' (одна короче)',' (one is short)'):'')+T(', а нужно ',', need ')+prob.d,true);
+    MQ.bad(sx,sy,{answer:a+' ÷ '+prob.d+' = '+prob.part,explain:T('Режь на отметке ','Cut at mark ')+prob.part+T(': тогда выйдет ровно ',': then you get exactly ')+prob.d+T(' равных частей',' equal parts')});
+    phase='wait';document.getElementById('step').innerHTML='';
+    setTimeout(function(){if(over)return;pieces=[];cuts=[];phase='cut';setSign()},1700);
+  }
+  setSign();
+}
+function pieceX(p){var u=unit(),gap=phase==='cut'||phase==='cutting'?0:5;return {x:BX0+p.from*u+gap,w:(p.to-p.from)*u-gap*2}}
+function loadPiece(p){
+  if(phase!=='load'||!p||p.used)return;p.used=true;var px=pieceX(p),c=cannon();
+  flying.push({x:px.x+px.w/2,y:BY+BH/2,tx:c.x+72,ty:slotY(loaded)-7,t0:performance.now(),slot:loaded});loaded++;MQ.sfx('pop');
+  if(loaded>=prob.n){phase='charging';setTimeout(function(){if(over)return;phase='aim';setSign()},380)}
+  else if(pieces.every(function(q){return q.used})){ // целое кончилось, а частей нужно больше: второе целое
+    setTimeout(function(){bars++;pieces=pieces.map(function(q){return {from:q.from,to:q.to,bar:bars-1,used:false,slide:performance.now()}});MQ.float(ox+(BX0+120)*sc,oy+(BY-30)*sc,T('ещё одно целое','one more whole'))},260);
+  }
+}
+function slotY(i){return 690-i*19}
+function nextPiece(){for(var i=0;i<pieces.length;i++)if(!pieces[i].used)return pieces[i];return null}
+
+// ---------- стрельба ----------
+function fire(s){
+  if(phase!=='aim'||over||MQ.paused||!s||s.dead||(beam&&performance.now()-beam.t0<260))return;var c=cannon();
+  beam={x1:c.x,y1:c.y-40,x2:s.x,y2:s.y,t0:performance.now(),s:s};recoil=1;MQ.sfx('whoosh');
+  var sx=ox+s.x*sc,sy=oy+(s.y-30)*sc;
+  if(s.ok){
+    s.dead=true;s.hit=performance.now();phase='boom';
+    for(var i=0;i<10;i++)debris.push({x:s.x,y:s.y,vx:(Math.random()-.5)*600,vy:-Math.random()*400-60,r:Math.random()*6,vr:(Math.random()-.5)*12,c:[s.col,INK,YEL,PINK][i%4],s:10+Math.random()*16,l:1});
+    var r=MQ.good(sx,sy,{points:10});score+=r.points;if(firstTry)correct++;MQ.hitstop(80);MQ.shake(6);MQ.sfx('thud');
+    marks[idx]=firstTry?'ok':'miss';document.getElementById('score').textContent=score;
+    ships.forEach(function(o){if(!o.dead)o.flee=performance.now()});
+    setTimeout(next,1100);
+  }else{
+    firstTry=false;s.shield=performance.now();
+    var ex=prob.explain;MQ.bad(sx,sy,{answer:prob.ans,explain:ex});
+  }
+  drawPips();
+}
+function next(){idx++;if(idx>=N){over=true;phase='idle';drawPips();MQ.result({correct:correct,total:N,score:score,title:correct>=8?T('Флот разбит','Fleet destroyed'):T('Атака отбита','Attack repelled')});return}newProb()}
+function shipAt(m){var best=null,bd=1e9;ships.forEach(function(s){if(s.dead||s.flee)return;var dx=Math.abs(m.x-s.x),dy=m.y-s.y;if(dx<115&&dy>-60&&dy<95){var d=dx+Math.abs(dy);if(d<bd){bd=d;best=s}}});return best}
+
+// ---------- ввод ----------
+function toL(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+cv.addEventListener('pointermove',function(e){var m=toL(e);aim=m;if(phase==='cut'&&m.y>470)cutV=vAt(m.x);if(phase==='aim'){var s=shipAt(m);target=s?ships.indexOf(s):-1}});
+cv.addEventListener('pointerdown',function(e){
+  if(over)return;var m=toL(e);aim=m;
+  if(phase==='cut'){downZone=m.y>440;if(downZone)cutV=vAt(m.x);return}
+  if(phase==='load'){var u=unit();for(var i=0;i<pieces.length;i++){var p=pieces[i],px=pieceX(p);if(!p.used&&m.x>=px.x-4&&m.x<=px.x+px.w+4&&m.y>BY-40&&m.y<BY+BH+40){loadPiece(p);return}}if(m.y>BY-60)loadPiece(nextPiece());return}
+  if(phase==='aim')fire(shipAt(m));
+});
+cv.addEventListener('pointerup',function(e){if(phase==='cut'&&downZone){var m=toL(e);if(m.y>420)cutV=vAt(m.x);doCut()}downZone=false});
+addEventListener('keydown',function(e){
+  if(over||document.querySelector('.mq-sheetwrap'))return;var k=e.key;
+  if(phase==='cut'){if(k==='ArrowLeft'||k==='ArrowRight'){cutV=Math.max(1,Math.min(prob.w-1,cutV+(k==='ArrowRight'?1:-1)*(e.shiftKey?5:1)));MQ.sfx('tick');e.preventDefault()}else if(k===' '||k==='Enter'){doCut();e.preventDefault()}}
+  else if(phase==='load'&&(k===' '||k==='Enter')){loadPiece(nextPiece());e.preventDefault()}
+  else if(phase==='aim'){var live=ships.filter(function(s){return !s.dead&&!s.flee}).sort(function(a,b){return a.x-b.x||a.y-b.y});if(!live.length)return;
+    if(k==='ArrowLeft'||k==='ArrowRight'||k==='ArrowUp'||k==='ArrowDown'){var cur=live.indexOf(ships[target]);cur=cur<0?0:(cur+(k==='ArrowRight'||k==='ArrowDown'?1:-1)+live.length)%live.length;target=ships.indexOf(live[cur]);MQ.sfx('tick');e.preventDefault()}
+    else if(k===' '||k==='Enter'){fire(ships[target]||live[0]);e.preventDefault()}}
+});
+MQ.autoplay=function(){
+  if(over)return;
+  if(phase==='cut'){cutV=prob.part;doCut()}
+  else if(phase==='load')loadPiece(nextPiece());
+  else if(phase==='aim'){var s=ships.filter(function(s){return s.ok&&!s.dead})[0];if(s)fire(s)}
+};
+
+// ---------- рисование ----------
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',PAPER2='#E6E1D3',GREEN='#00A95C',RED='#FF665E',FONT='"Dela Gothic One","Arial Black",sans-serif';
+var sky=document.createElement('canvas');sky.width=2200;sky.height=500;(function(x){ // растр: синие точки гуще к верху
+  for(var y=6;y<500;y+=11)for(var xx=(y/11%2)*5.5;xx<2200;xx+=11){var r=4.6*Math.pow(1-y/520,1.4);if(r<.5)continue;x.fillStyle='rgba(0,104,168,.55)';x.beginPath();x.arc(xx,y,r,0,7);x.fill()}
+  for(var i=0;i<70;i++){var sx=Math.random()*2200,sy=Math.random()*420,s=3+Math.random()*5;x.fillStyle=i%3?'#FFE800':'#FF48B0';x.globalCompositeOperation='multiply';x.beginPath();x.moveTo(sx,sy-s*1.6);x.lineTo(sx+s*.4,sy);x.lineTo(sx,sy+s*1.6);x.lineTo(sx-s*.4,sy);x.closePath();x.fill();x.beginPath();x.moveTo(sx-s*1.6,sy);x.lineTo(sx,sy+s*.4);x.lineTo(sx+s*1.6,sy);x.lineTo(sx,sy-s*.4);x.closePath();x.fill()}
+})(sky.getContext('2d'));
+var dots=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.2)';x.beginPath();x.arc(4,4,1.6,0,7);x.fill();return c})(),dotPat=null;
+var RX=/(−?\d+)\/(\d+)/g;
+function txt(s,x,y,size,maxW,col,mis){
+  s=String(s);var parts=[],m,last=0;RX.lastIndex=0;
+  while((m=RX.exec(s))){if(m.index>last)parts.push({t:s.slice(last,m.index)});parts.push({n:m[1],d:m[2]});last=RX.lastIndex}
+  if(last<s.length)parts.push({t:s.slice(last)});
+  function meas(fs){var w=0;parts.forEach(function(p){if(p.n!=null){g.font=(fs*.62)+'px '+FONT;p.w=Math.max(g.measureText(p.n).width,g.measureText(p.d).width)+fs*.22}else{g.font=fs+'px '+FONT;p.w=g.measureText(p.t).width}w+=p.w});return w}
+  var fs=size,w=meas(fs);if(maxW&&w>maxW){fs=fs*maxW/w;w=meas(fs)}
+  g.textAlign='center';g.textBaseline='middle';
+  for(var pass=mis?0:1;pass<2;pass++){
+    var cx=x-w/2,dx=pass?0:fs*.05,dy=pass?0:fs*.04;g.fillStyle=pass?col:PINK;if(!pass)g.globalCompositeOperation='multiply';
+    parts.forEach(function(p){var mx=cx+p.w/2+dx;if(p.n!=null){var f=fs*.62;g.font=f+'px '+FONT;g.fillText(p.n,mx,y+dy-f*.6);g.fillText(p.d,mx,y+dy+f*.66);g.fillRect(mx-p.w/2+fs*.05,y+dy-fs*.04,p.w-fs*.1,Math.max(2,fs*.075))}
+      else{g.font=fs+'px '+FONT;g.fillText(p.t,mx,y+dy+fs*.04)}cx+=p.w});
+    g.globalCompositeOperation='source-over';
+  }
+}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function ink(fill,lw){g.globalCompositeOperation='multiply';g.fillStyle=fill;g.fill();g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=lw||3;g.stroke()}
+function lerp(a,b,t){return a+(b-a)*t}
+function ease(t){t=Math.max(0,Math.min(1,t));return 1-Math.pow(1-t,3)}
+function drawShip(s,t,now){
+  var dir=Math.cos(t/1000*OMEGA[level]+s.ph)>=0?1:-1,a=1;
+  g.save();g.translate(s.x,s.y);
+  if(s.dead){var e=(now-s.hit)/400;if(e>1){g.restore();return}g.scale(1+e*.5,1+e*.5);g.globalAlpha=1-e}
+  g.save();g.scale(dir,1);
+  // пламя
+  var fl=8+Math.sin(t/40+s.ph)*5;g.beginPath();g.moveTo(-70,-10);g.lineTo(-92-fl,0);g.lineTo(-70,10);g.closePath();g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.fill();g.fillStyle='rgba(255,72,176,.6)';g.beginPath();g.moveTo(-70,-6);g.lineTo(-84-fl*.6,0);g.lineTo(-70,6);g.fill();g.globalCompositeOperation='source-over';
+  // крылья
+  g.beginPath();g.moveTo(-40,-14);g.lineTo(-66,-40);g.lineTo(-20,-14);g.closePath();ink(PINK);
+  g.beginPath();g.moveTo(-40,14);g.lineTo(-66,40);g.lineTo(-20,14);g.closePath();ink(PINK);
+  // корпус
+  g.beginPath();g.moveTo(-72,-16);g.quadraticCurveTo(10,-34,74,0);g.quadraticCurveTo(10,34,-72,16);g.closePath();ink(s.col===YEL?YEL:s.col);
+  g.save();g.clip();g.globalCompositeOperation='multiply';g.fillStyle=dotPat;g.fillRect(-80,0,160,40);g.globalCompositeOperation='source-over';g.restore();
+  g.beginPath();g.arc(22,-4,11,0,7);g.fillStyle=PAPER;g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+  g.restore();
+  // табличка с числом
+  var pw=132,ph=62,hov=ships[target]===s&&phase==='aim';
+  g.fillStyle=INK;rr(-pw/2+5,34+6,pw,ph,9);g.fill();g.fillStyle=hov?YEL:PAPER;rr(-pw/2,34,pw,ph,9);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();
+  g.beginPath();g.moveTo(0,22);g.lineTo(0,34);g.stroke();
+  txt(s.label,0,34+ph/2,38,pw-22,INK,true);
+  // щит при неверном попадании
+  if(s.shield){var e2=(now-s.shield)/600;if(e2<1){g.strokeStyle='rgba(0,104,168,'+(1-e2)+')';g.lineWidth=5;g.setLineDash([12,8]);g.beginPath();g.ellipse(0,10,105+e2*20,70+e2*14,0,0,7);g.stroke();g.setLineDash([])}}
+  g.restore();
+}
+function drawBar(now){
+  var u=unit(),a=prob.w;
+  // рельс лазера
+  g.strokeStyle=INK;g.lineWidth=4;g.beginPath();g.moveTo(BX0-20,BY-46);g.lineTo(BX1+20,BY-46);g.stroke();
+  for(var rx=BX0-20;rx<=BX1+20;rx+=40){g.beginPath();g.moveTo(rx,BY-46);g.lineTo(rx+10,BY-38);g.stroke()}
+  // линейка
+  var step=[1,2,5,10,20,25,50].find(function(s){return s*u>=34})||50,tick=u>=5?1:5;
+  g.strokeStyle=INK;g.lineWidth=2;g.fillStyle=INK;g.textAlign='center';g.textBaseline='top';g.font='15px '+FONT;
+  for(var v=0;v<=a;v+=tick){var x=BX0+v*u,maj=v%step===0;g.beginPath();g.moveTo(x,BY+BH+4);g.lineTo(x,BY+BH+(maj?18:9));g.stroke();if(maj&&(v===0||v===a||a-v>=step*.6))g.fillText(String(v),x,BY+BH+22)}
+  if(a%step)g.fillText(String(a),BX1,BY+BH+22);
+  // брус: целый или по частям
+  var fail=cutFail&&phase==='wait';
+  if(!pieces.length){
+    rr(BX0,BY,BX1-BX0,BH,8);ink(YEL);g.save();rr(BX0,BY,BX1-BX0,BH,8);g.clip();g.globalCompositeOperation='multiply';g.fillStyle='rgba(255,72,176,.35)';for(var sx=BX0-60;sx<BX1;sx+=46){g.beginPath();g.moveTo(sx,BY+BH);g.lineTo(sx+30,BY);g.lineTo(sx+46,BY);g.lineTo(sx+16,BY+BH);g.fill()}g.globalCompositeOperation='source-over';g.restore();
+    txt(String(a),(BX0+BX1)/2,BY+BH/2,40,200,INK,true);
+  }else pieces.forEach(function(p,i){
+    var px=pieceX(p),slide=p.slide?ease((now-p.slide)/400):1,yy=BY+(1-slide)*0,xx=px.x-(1-slide)*1000;
+    if(p.used){g.setLineDash([6,6]);g.strokeStyle='rgba(31,29,36,.35)';g.lineWidth=2;g.strokeRect(xx,yy,px.w,BH);g.setLineDash([]);return}
+    var bad=fail&&(p.to-p.from!==cutV||pieces.length!==prob.d);
+    rr(xx,yy,px.w,BH,6);ink(bad?RED:phase==='load'?YEL:YEL);
+    if(phase==='load'){g.strokeStyle=PINK;g.lineWidth=3;g.setLineDash([8,6]);rr(xx-4,yy-4,px.w+8,BH+8,8);g.stroke();g.setLineDash([])}
+    if(px.w>24)txt(String(p.to-p.from),xx+px.w/2,yy+BH/2,30,px.w-8,INK,false);
+  });
+  // лазерная головка и разрезы
+  var hx=BX0+cutV*u,cut=phase==='cutting';
+  if(cut){var e=(now-cutT)/110,k=Math.floor(e);if(k>=cuts.length){cutsDone()}else{hx=BX0+cuts[k]*u;var fr=e-k;
+      for(var j=0;j<k;j++){g.fillStyle=PAPER;g.fillRect(BX0+cuts[j]*u-2,BY-2,4,BH+4)}
+      g.strokeStyle=PINK;g.lineWidth=7;g.beginPath();g.moveTo(hx,BY-40);g.lineTo(hx,BY+BH*Math.min(1,fr*2));g.stroke();g.strokeStyle=YEL;g.lineWidth=2;g.stroke();if(k!==cutTick){cutTick=k;MQ.sfx('tick')}}}
+  if(phase==='cut'||cut){
+    g.save();g.translate(hx,BY-46);rr(-18,-4,36,26,6);ink(BLUE);g.beginPath();g.moveTo(-8,22);g.lineTo(8,22);g.lineTo(0,34);g.closePath();ink(PINK);g.restore();
+    if(phase==='cut'){g.strokeStyle='rgba(255,72,176,.8)';g.lineWidth=2;g.setLineDash([5,5]);g.beginPath();g.moveTo(hx,BY-12);g.lineTo(hx,BY+BH);g.stroke();g.setLineDash([]);
+      var bw=Math.max(60,String(cutV).length*24+28);g.fillStyle=INK;rr(hx-bw/2+4,BY-104+5,bw,44,8);g.fill();g.fillStyle=YEL;rr(hx-bw/2,BY-104,bw,44,8);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();txt(String(cutV),hx,BY-82,30,bw-12,INK,false);
+      g.beginPath();g.moveTo(hx-8,BY-60);g.lineTo(hx,BY-52);g.lineTo(hx+8,BY-60);g.fillStyle=INK;g.fill();}
+  }
+}
+function drawCannon(now){
+  var c=cannon(),tg=phase==='aim'&&ships[target]&&!ships[target].dead?ships[target]:beam?{x:beam.x2,y:beam.y2}:aim,ang=Math.atan2(tg.y-(c.y-40),tg.x-c.x);
+  ang=Math.max(-Math.PI+.25,Math.min(-.25,ang));recoil*=.88;
+  // батарея заряда
+  if(mode==='cut'){var bx=c.x+55;for(var i=0;i<prob.n;i++){var y=slotY(i);g.fillStyle=i<loaded&&!flying.some(function(f){return f.slot===i})?PINK:PAPER;g.strokeStyle=INK;g.lineWidth=2.5;rr(bx,y-15,34,15,3);g.fill();g.stroke()}
+    if(loaded>=prob.n&&phase!=='cut'){var total=prob.part*prob.n,lab=prob.n>1?(prob.n<=4?Array(prob.n+1).join(prob.part+'+').slice(0,-1):prob.n+'×'+prob.part)+'='+total:String(total);
+      var yy=Math.min(slotY(prob.n-1)-34,c.y-120),lw=Math.min(240,lab.length*17+24);g.fillStyle=INK;rr(c.x+20-lw/2+4,yy-22+5,lw,44,8);g.fill();g.fillStyle=PAPER;rr(c.x+20-lw/2,yy-22,lw,44,8);g.fill();g.strokeStyle=INK;g.lineWidth=3;g.stroke();txt(lab,c.x+20,yy,26,lw-16,INK,true)}}
+  g.save();g.translate(c.x,c.y-40);g.rotate(ang);g.translate(-recoil*14,0);rr(0,-13,92,26,6);ink(YEL);g.fillStyle=INK;g.fillRect(70,-13,8,26);g.restore();
+  g.beginPath();g.arc(c.x,c.y-40,32,Math.PI,0);g.closePath();ink(PINK);
+  g.beginPath();g.moveTo(c.x-56,c.y+30);g.lineTo(c.x-40,c.y-40);g.lineTo(c.x+40,c.y-40);g.lineTo(c.x+56,c.y+30);g.closePath();ink(BLUE);
+  g.fillStyle=dotPat;g.fill();
+}
+var last=0;
+function frame(t){
+  var now=performance.now(),dt=Math.min(50,t-(last||t))/1000;last=t;
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  var lx0=-ox/sc-4,lx1=(innerWidth-ox)/sc+4,ly0=-oy/sc-4,ly1=(innerHeight-oy)/sc+4;
+  if(!dotPat)dotPat=g.createPattern(dots,'repeat');
+  // небо и планета
+  g.fillStyle='#D9E3E6';g.fillRect(lx0,ly0,lx1-lx0,500-ly0);g.drawImage(sky,-460,0);
+  g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.beginPath();g.arc(1120,118,120,0,7);g.fill();
+  g.save();g.beginPath();g.arc(1120,118,120,0,7);g.clip();g.fillStyle='rgba(255,72,176,.55)';for(var b=0;b<4;b++){g.fillRect(990,30+b*52,270,18+b*3)}g.restore();
+  g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.arc(1120,118,120,0,7);g.stroke();
+  g.lineWidth=4;g.beginPath();g.ellipse(1120,124,190,34,-.25,0,Math.PI);g.stroke();
+  // палуба станции
+  g.fillStyle=PAPER2;g.fillRect(lx0,500,lx1-lx0,ly1-500);g.fillStyle=dotPat;g.fillRect(lx0,500,lx1-lx0,ly1-500);
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(lx0,500);g.lineTo(lx1,500);g.stroke();
+  // корабли
+  if(prob){
+    ships.forEach(function(s){
+      var e=ease((now-s.born)/700),fe=s.flee?Math.max(0,(now-s.flee)/900):0;
+      s.x=s.slot.x+Math.sin(t/1000*OMEGA[level]+s.ph)*170+(1-e)*900+fe*fe*1400;s.y=s.slot.y+Math.sin(t/700+s.ph*2)*8-(1-e)*60;
+      drawShip(s,t,now);
+    });
+    if(mode==='cut')drawBar(now);
+    drawCannon(now);
+    // заряды в полёте
+    flying=flying.filter(function(f){var e=ease((now-f.t0)/300);if(e>=1)return false;g.fillStyle=PINK;g.strokeStyle=INK;g.lineWidth=2.5;rr(lerp(f.x,f.tx,e)-17,lerp(f.y,f.ty,e)-15+(-Math.sin(e*Math.PI)*120),34,15,3);g.fill();g.stroke();return true});
+  }
+  // луч
+  if(beam){var be=(now-beam.t0)/260;if(be>1){beam=null}else{g.lineCap='round';g.strokeStyle=INK;g.lineWidth=16*(1-be*.6);g.beginPath();g.moveTo(beam.x1,beam.y1);g.lineTo(beam.x2,beam.y2);g.stroke();g.strokeStyle=PINK;g.lineWidth=11*(1-be*.6);g.stroke();g.strokeStyle=YEL;g.lineWidth=4;g.stroke();
+    if(!beam.s.ok){var sg=beam.x2<640?-1:1;g.strokeStyle=PINK;g.lineWidth=5;g.setLineDash([14,10]);g.beginPath();g.moveTo(beam.x2,beam.y2);g.lineTo(beam.x2+sg*260,beam.y2-260);g.stroke();g.setLineDash([])}}}
+  // обломки
+  for(var i=debris.length-1;i>=0;i--){var d=debris[i];if(!MQ.paused){d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=700*dt;d.r+=d.vr*dt;d.l-=dt*.8}
+    if(d.l<=0||d.y>760){debris.splice(i,1);continue}g.save();g.translate(d.x,d.y);g.rotate(d.r);g.beginPath();g.moveTo(-d.s,-d.s*.5);g.lineTo(d.s,0);g.lineTo(-d.s*.4,d.s*.7);g.closePath();ink(d.c,2);g.restore()}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+MQ.menu({
+  title:{ru:'Дробь от числа',en:'Fraction Laser'},
+  intro:{ru:'Режь лазером энергобрус на равные части, заряжай пушку нужным числом частей и сбивай корабль с таким же числом.',en:'Laser-cut the energy bar into equal parts, load the cannon with the right number of parts and shoot down the ship with the same number.'},
+  original:{id:'fracof',ru:'Дробь от числа',en:'Fraction of a number',hint:{ru:'3/4 от 20',en:'3/4 of 20'}},
+  play:{ru:'К пушке',en:'Man the cannon'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="laser"><\/script>')</script>
+</body>
+</html>
