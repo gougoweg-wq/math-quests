@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Взлом сейфа</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;display:block}
+#note{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:74px;width:clamp(230px,25vw,340px);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--pink);padding:12px 16px 14px;transform:rotate(-1.4deg);pointer-events:none;transition:transform .25s var(--ease-pop)}
+#note.swap{transform:rotate(1.5deg) scale(.9)}
+#note h2{margin:0 0 6px;font:800 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#q{font:400 clamp(26px,3.8vh,40px)/1.1 var(--display);text-shadow:var(--misreg);overflow-wrap:anywhere}
+#q.long{font:600 clamp(17px,2.5vh,21px)/1.3 var(--body);text-shadow:none}
+#how{margin-top:10px;font:600 14px/1.3 var(--body);color:var(--muted)}
+#slips{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:70px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+#slips h2{margin:0;font:800 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--paper);padding:3px 6px;border-radius:4px}
+#slips .row{display:flex;gap:8px}
+.slip{width:62px;height:78px;border:3px solid var(--ink);border-radius:var(--r);background:var(--paper-2);display:grid;place-items:center;font:400 44px/1 var(--display);transition:transform .35s var(--ease-pop),background-color .2s;transform:rotate(-2deg)}
+.slip:nth-child(2){transform:rotate(1.5deg)}.slip:nth-child(3){transform:rotate(-.5deg)}
+.slip.show{background:var(--yellow);text-shadow:var(--misreg);transform:scale(1.15) rotate(-3deg)}
+.slip.hid{background:var(--blue);color:var(--paper)}
+.slip.typed{background:var(--paper);color:var(--ink)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#alarm{display:flex;gap:5px}#alarm i{width:14px;height:14px;border-radius:50%;border:2px solid var(--paper)}#alarm i.on{background:var(--bad);border-color:var(--bad)}
+#locks{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:14px;transition:opacity .2s,transform .3s var(--ease-out)}
+#locks.off{opacity:0;pointer-events:none;transform:translate(-50%,30px)}
+#locks button{min-width:150px;flex-direction:column;gap:2px;min-height:72px;padding:6px 18px}
+#locks button small{font:600 14px/1 var(--body)}
+#locks button b{font:400 24px/1 var(--display)}
+#locks .k{position:absolute;left:8px;top:6px;font:800 12px/1 var(--body);opacity:.7}
+#locks button{position:relative}
+@media (max-height:560px){#note{top:62px}.slip{width:50px;height:62px;font-size:34px}#locks button{min-height:60px}}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="safe"></script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="note" aria-live="polite"><h2 id="lblNote"></h2><div id="q"></div><div id="how"></div></div>
+  <div id="slips"><h2 id="lblCode"></h2><div class="row" id="slipRow"></div></div>
+  <div id="hud"><div class="box"><span id="lblAlarm"></span><span id="alarm"></span></div><div class="box"><span id="lblSafe"></span><b id="safeN">1/3</b></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="locks" class="off"></div>
+</div>
+<script type="module">
+/* Взлом сейфа. На каждую цифру кода выбираешь замок (лёгкий, средний, сложный: больше очков), решаешь пример
+   и поворачиваешь кодовый диск на ответ. Верно: засов уходит, на бумажке появляется цифра кода, потом бумажка
+   переворачивается. После трёх замков набери код по памяти на том же диске. 3 сейфа по 3 замка = раунд. */
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { C, HEX, tint, toon, flat, setup, blob, fontsReady, drawLabel, fitSize, canvasTex } from './assets/riso.js';
+
+const T = MQ.t, G = MQ.Gen, R = G.R, $ = id => document.getElementById(id);
+document.title = T('Взлом сейфа', 'Safe Cracker');
+document.getElementById('c').setAttribute('aria-label', T('Сейф с кодовым диском', 'A safe with a combination dial'));
+$('lblCode').textContent = T('Код', 'Code'); $('lblSafe').textContent = T('Сейф', 'Safe'); $('lblScore').textContent = T('Очки', 'Score'); $('lblAlarm').textContent = T('Тревога', 'Alarm');
+if (!MQ.webgl()) { MQ.noGL(); throw new Error('no webgl'); }
+
+// ---------- урок: быстрое умножение, уравнения, задачи-ловушки ----------
+function fill(a, miss, n) { const out = [a], seen = { [a]: 1 }; miss.concat([a + 1, a - 1, a + 10, a - 10, a + 2, a + 5, a * 2, a + 3]).forEach(v => { v = Math.round(v); if (out.length < n && v > 0 && !seen[v]) { seen[v] = 1; out.push(v); } }); return out.map(String); }
+function vaultProb(safe, d) {
+  let q, a, ex, miss = [];
+  if (safe === 0) { // быстрое умножение
+    if (d === 0) { const x = R(12, 40) * 2; a = x * 5; q = x + ' × 5'; ex = x + ' × 10 = ' + x * 10 + T(', пополам: ', ', half: ') + a; miss = [x * 10, a + 5, a - 5, x * 5 + 10]; }
+    else if (d === 1) { let x; do { x = R(12, 72); } while (x % 10 + Math.floor(x / 10) > 9); a = x * 11; q = x + ' × 11'; const t = Math.floor(x / 10), u = x % 10;
+      ex = T('раздвинь ' + t + ' и ' + u + ', в середину ' + t + ' + ' + u + ' = ' + (t + u) + ' → ' + a, 'split ' + t + ' and ' + u + ', put ' + t + ' + ' + u + ' = ' + (t + u) + ' in the middle → ' + a); miss = [x * 10, a + 10, a - 10, t * 100 + u]; }
+    else { const k = R(0, 2);
+      if (k === 0) { const x = R(3, 9); a = 99 * x; q = '99 × ' + x; ex = '100 × ' + x + ' − ' + x + ' = ' + a; miss = [100 * x, a + x, a - 10, 90 * x]; }
+      else if (k === 1) { const b = R(2, 9) * 4; a = 25 * b; q = '25 × ' + b; ex = '25 × 4 = 100, ' + b + ' = 4 × ' + b / 4 + ', 100 × ' + b / 4 + ' = ' + a; miss = [a + 25, a - 25, 20 * b, a + 100]; }
+      else { const x = R(13, 19); a = x * x; q = x + ' × ' + x; ex = x + ' × 10 + ' + x + ' × ' + (x - 10) + ' = ' + x * 10 + ' + ' + x * (x - 10) + ' = ' + a; miss = [x * 10 + x, a + 10, a - 10, x * 2]; } }
+  } else if (safe === 1) { // уравнения
+    if (d === 0) { const x = R(5, 60), b = R(5, 40); a = x; q = 'x + ' + b + ' = ' + (x + b); ex = 'x = ' + (x + b) + ' − ' + b + ' = ' + x; miss = [x + 2 * b, x + b, x + 10]; }
+    else if (d === 1) { const x = R(2, 15), k = R(2, 6), b = R(1, 20); a = x; q = k + 'x + ' + b + ' = ' + (k * x + b); ex = k + 'x = ' + (k * x + b) + ' − ' + b + ' = ' + k * x + ', x = ' + k * x + ' ÷ ' + k + ' = ' + x; miss = [k * x, (k * x + b) / k | 0, x + b]; }
+    else { const x = R(2, 12), c = R(1, 4), k = c + R(1, 4), b = R(1, 20), e = b + (k - c) * x; a = x; q = k + 'x + ' + b + ' = ' + (c === 1 ? '' : c) + 'x + ' + e; ex = k + 'x − ' + (c === 1 ? '' : c) + 'x = ' + (k - c) + 'x, ' + (k - c) + 'x = ' + e + ' − ' + b + ' = ' + (e - b) + ', x = ' + (e - b) + ' ÷ ' + (k - c) + ' = ' + x; miss = [e - b, (e - b) / k | 0, x * 2]; }
+  } else { // задачи-ловушки
+    if (d === 0) { const v = R(5, 20), k = R(2, 7); a = v; q = T('У Пети ' + (v + k) + ' яблок, это на ' + k + ' больше, чем у Васи. Сколько яблок у Васи?', 'Pete has ' + (v + k) + ' apples. That is ' + k + ' more than Sam has. How many apples does Sam have?');
+      ex = T('у Васи меньше: ', 'Sam has fewer: ') + (v + k) + ' − ' + k + ' = ' + v; miss = [v + 2 * k, v + k, v - 1]; }
+    else if (d === 1) { const n = R(4, 12); a = n - 1; q = T('Бревно распилили на ' + n + ' частей. Сколько было распилов?', 'A log was sawn into ' + n + ' pieces. How many cuts were made?'); ex = T('2 части = 1 распил, значит ' + n + ' частей = ' + n + ' − 1 = ' + (n - 1), '2 pieces need 1 cut, so ' + n + ' pieces need ' + n + ' − 1 = ' + (n - 1)); miss = [n, n + 1, n - 2]; }
+    else { const s = R(10, 18), t = R(2, 5); a = t * s; q = T('Между этажами ' + s + ' ступенек. Сколько ступенек с 1-го до ' + (t + 1) + '-го этажа?', 'There are ' + s + ' steps between one floor and the next. How many steps is it from floor 1 up to floor ' + (t + 1) + '?');
+      ex = T('с 1-го до ' + (t + 1) + '-го ' + t + ' пролёта: ', 'floor 1 to floor ' + (t + 1) + ' is only ' + t + ' flights: ') + t + ' × ' + s + ' = ' + a; miss = [(t + 1) * s, a + s, a - s]; }
+  }
+  return { q, a, ans: String(a), choices: G.shuffle(fill(a, miss, 6)), explain: ex };
+}
+const SAFE_NAMES = [T('Быстрое умножение', 'Speed multiplying'), T('Уравнения', 'Equations'), T('Ловушки', 'Trick questions')];
+
+// ---------- сцена ----------
+const cv = $('c');
+const S = setup(cv, { fogNear: 20, fogFar: 45 }), renderer = S.renderer, scene = S.scene;
+const cam = new THREE.PerspectiveCamera(34, 1, .1, 100);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), toon(C.paper2, { noOutline: true })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+// стена хранилища: синяя краска, кирпичи-полосы
+const wallTex = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#B9CCDC'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(0,104,168,.5)'; g.lineWidth = 4;
+  for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 32) % 2 * 32; x < w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } } });
+wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping; wallTex.repeat.set(4, 3);
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), flat(0xffffff, { map: wallTex })); wall.position.set(0, 8, -4); scene.add(wall);
+const shelfM = toon(C.yellow);
+[[-4.6, 1.1], [4.4, 1.9]].forEach(p => { const sh = new THREE.Mesh(new RoundedBoxGeometry(2.2, .9, 1, 2, .06), toon(tint(C.blue, .7))); sh.position.set(p[0], .45, -3); scene.add(sh);
+  for (let i = 0; i < 3; i++) { const bar = new THREE.Mesh(new RoundedBoxGeometry(.55, .22, .32, 2, .04), shelfM); bar.position.set(p[0] - .6 + i * .6, 1.02, -3); scene.add(bar); } });
+
+// сейф: корпус, дверь на петле, диск, засовы, маячок
+const SW = 2.6, SH = 3.0, SD = 2.2;
+const safe = new THREE.Group(); scene.add(safe);
+const body = new THREE.Mesh(new RoundedBoxGeometry(SW, SH, SD, 3, .12), toon(C.blue)); body.position.y = SH / 2 + .25; safe.add(body);
+const inner = new THREE.Mesh(new THREE.BoxGeometry(SW - .4, SH - .4, .1), toon(C.ink, { noOutline: true })); inner.position.set(0, SH / 2 + .25, SD / 2 - .02); safe.add(inner);
+for (let i = 0; i < 3; i++) { const bar = new THREE.Mesh(new RoundedBoxGeometry(.7, .26, .4, 2, .04), shelfM); bar.position.set(-.5 + (i % 2) * .7, .9 + Math.floor(i / 2) * .3 + .25, SD / 2 - .3); safe.add(bar); }
+[-1, 1].forEach(sx => { const ft = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, .25, 12), toon(C.ink)); ft.position.set(sx * (SW / 2 - .35), .12, 0); safe.add(ft); });
+const sBlob = blob(2.2); sBlob.position.y = .01; safe.add(sBlob);
+const hinge = new THREE.Group(); hinge.position.set(-SW / 2 + .12, SH / 2 + .25, SD / 2 + .02); safe.add(hinge);
+const door = new THREE.Mesh(new RoundedBoxGeometry(SW - .3, SH - .3, .28, 3, .08), toon(tint(C.blue, .55))); door.position.set((SW - .3) / 2 + .03, 0, .14); hinge.add(door);
+const doorFace = new THREE.Mesh(new THREE.PlaneGeometry(SW - .8, SH - .8), flat(0xffffff, { map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#9EB9D2'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(31,29,36,.22)'; for (let y = 4; y < h; y += 9) for (let x = 4 + (y / 9 % 2) * 4.5; x < w; x += 9) { g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); } }) }));
+doorFace.position.set((SW - .3) / 2 + .03, 0, .285); hinge.add(doorFace);
+const DIAL_R = .82, DIAL_Y = .22;
+const dialBack = new THREE.Mesh(new THREE.CylinderGeometry(DIAL_R + .1, DIAL_R + .12, .14, 40), toon(C.yellow)); dialBack.rotation.x = Math.PI / 2; dialBack.position.set((SW - .3) / 2 + .03, DIAL_Y, .35); hinge.add(dialBack);
+const dialCanvas = document.createElement('canvas'); dialCanvas.width = dialCanvas.height = 768;
+const dialTex = new THREE.CanvasTexture(dialCanvas); dialTex.colorSpace = THREE.SRGBColorSpace; dialTex.anisotropy = 4;
+const dial = new THREE.Mesh(new THREE.CircleGeometry(DIAL_R, 48), flat(0xffffff, { map: dialTex })); dial.position.set((SW - .3) / 2 + .03, DIAL_Y, .43); hinge.add(dial);
+const knob = new THREE.Mesh(new THREE.CylinderGeometry(.2, .24, .22, 20), toon(C.pink)); knob.rotation.x = Math.PI / 2; knob.position.set((SW - .3) / 2 + .03, DIAL_Y, .5); hinge.add(knob);
+const pointer = new THREE.Mesh(new THREE.ConeGeometry(.13, .26, 3), toon(C.pink)); pointer.rotation.z = Math.PI; pointer.position.set((SW - .3) / 2 + .03, DIAL_Y + DIAL_R + .2, .4); hinge.add(pointer);
+const handle = new THREE.Mesh(new THREE.TorusGeometry(.2, .06, 8, 18, Math.PI), toon(C.ink)); handle.position.set(SW - .55, -.75, .32); handle.rotation.z = -Math.PI / 2; hinge.add(handle);
+const lamps = [], lampOff = toon(C.paper2), lampOn = toon(C.green);
+for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), lampOff); l.position.set((SW - .3) / 2 + .03 - .38 + i * .38, -1.0, .3); hinge.add(l); lamps.push(l); }
+const bolts = []; const boltM = toon(C.yellow);
+for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .5, 10), boltM); b.rotation.z = Math.PI / 2; b.position.set(SW - .3 + .1, -.8 + i * .8, .1); hinge.add(b); bolts.push(b); }
+const beacon = new THREE.Mesh(new THREE.SphereGeometry(.28, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(C.red)); beacon.position.set(.7, SH + .25, 0); safe.add(beacon);
+const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .1, 16), toon(C.ink)); beaconBase.position.set(.7, SH + .27, 0); safe.add(beaconBase);
+// монеты
+const coinGeo = new THREE.CylinderGeometry(.16, .16, .05, 14), coinM = toon(C.yellow), coins = [];
+for (let i = 0; i < 26; i++) { const c = new THREE.Mesh(coinGeo, coinM); c.visible = false; c.userData.v = new THREE.Vector3(); scene.add(c); coins.push(c); }
+
+// ---------- диск ----------
+let dialLabels = [], dialCross = [], dialN = 6, topK = 0, dialRot = 0, dialTarget = 0, onArrive = null;
+function drawDial() {
+  const g = dialCanvas.getContext('2d'), W = 768, c = W / 2, n = dialN;
+  g.clearRect(0, 0, W, W);
+  g.fillStyle = HEX.paper; g.beginPath(); g.arc(c, c, c - 4, 0, 7); g.fill();
+  g.lineWidth = 12; g.strokeStyle = HEX.ink; g.stroke();
+  g.lineWidth = 4; for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; g.beginPath(); g.moveTo(c + Math.sin(a) * (c - 16), c - Math.cos(a) * (c - 16)); g.lineTo(c + Math.sin(a) * (c - (i % 5 ? 34 : 50)), c - Math.cos(a) * (c - (i % 5 ? 34 : 50))); g.stroke(); }
+  for (let k = 0; k < n; k++) { const a = (k + .5) / n * Math.PI * 2; g.lineWidth = 5; g.beginPath(); g.moveTo(c + Math.sin(a) * 120, c - Math.cos(a) * 120); g.lineTo(c + Math.sin(a) * (c - 56), c - Math.cos(a) * (c - 56)); g.stroke(); }
+  const rad = n > 8 ? 268 : 236, size = n > 8 ? 84 : 100, maxW = n > 8 ? 120 : 200;
+  for (let k = 0; k < n; k++) {
+    g.save(); g.translate(c, c); g.rotate(k / n * Math.PI * 2);
+    const s = dialLabels[k], fs = fitSize(g, s, size, maxW);
+    if (dialCross[k]) { g.globalAlpha = .35; }
+    drawLabel(g, s, 4, -rad + 4, fs, HEX.pink); drawLabel(g, s, 0, -rad, fs, HEX.ink); g.globalAlpha = 1;
+    if (dialCross[k]) { g.strokeStyle = HEX.red; g.lineWidth = 14; g.beginPath(); g.moveTo(-50, -rad - 40); g.lineTo(50, -rad + 40); g.moveTo(50, -rad - 40); g.lineTo(-50, -rad + 40); g.stroke(); }
+    g.restore();
+  }
+  g.fillStyle = HEX.blue; g.beginPath(); g.arc(c, c, 112, 0, 7); g.fill(); g.lineWidth = 8; g.strokeStyle = HEX.ink; g.stroke();
+  dialTex.needsUpdate = true;
+}
+function setDial(labels) { dialLabels = labels; dialN = labels.length; dialCross = labels.map(() => false); drawDial(); }
+function spinTo(k, cb) {
+  const step = Math.PI * 2 / dialN; let want = k * step, d = ((want - dialRot) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+  dialTarget = dialRot + d; topK = k; onArrive = cb || null; MQ.sfx('tick');
+}
+
+// ---------- состояние ----------
+let topic = 'vault', level = 0, safeI = 0, lock = 0, code = [], typed = [], prob = null, door_d = 0, state = 'idle', firstTry = true, codeMiss = 0;
+let score = 0, correct = 0, total = 0, over = true, alarm = 0, openT = -1, beaconT = 0;
+const SAFES = 3, LOCKS = 3, DOOR_PTS = [10, 20, 30], DOOR_LV = [[0, 0, 1], [0, 1, 2], [1, 2, 2]];
+const LOCK_NAMES = [T('Лёгкий', 'Easy'), T('Средний', 'Medium'), T('Сложный', 'Hard')];
+function setNote(title, q, how) {
+  const n = $('note'); n.classList.add('swap');
+  setTimeout(() => { $('lblNote').textContent = title; $('q').innerHTML = MQ.fmt(q); $('q').classList.toggle('long', q.length > 24); $('how').textContent = how || ''; n.classList.remove('swap'); }, 120);
+}
+function drawSlips(show) {
+  $('slipRow').innerHTML = Array.from({ length: LOCKS }, (_, i) => {
+    if (state === 'code' || state === 'codeSpin') return '<div class="slip ' + (i < typed.length ? 'typed' : 'hid') + '">' + (i < typed.length ? typed[i] : '?') + '</div>';
+    if (i === show) return '<div class="slip show">' + code[i] + '</div>';
+    return '<div class="slip' + (i < code.length ? ' hid' : '') + '">' + (i < code.length ? '?' : '') + '</div>'; }).join('');
+}
+function drawAlarm() { $('alarm').innerHTML = [0, 1, 2].map(i => '<i class="' + (i < alarm ? 'on' : '') + '"></i>').join(''); }
+function lockButtons(on) {
+  const L = $('locks'); L.classList.toggle('off', !on); if (!on) return;
+  L.innerHTML = ''; const cls = ['paper', 'yellow', 'pink'];
+  [0, 1, 2].forEach(d => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mq-btn ' + cls[d];
+    b.innerHTML = '<span class="k">' + (d + 1) + '</span><b>+' + DOOR_PTS[d] + '</b><small>' + LOCK_NAMES[d] + T(' замок', ' lock') + '</small>'; b.onclick = () => chooseLock(d); L.appendChild(b); });
+}
+function startSafe() {
+  lock = 0; code = []; typed = []; alarm = 0; openT = -1; hinge.rotation.y = 0; dialRot = dialTarget = 0; dial.rotation.z = 0;
+  lamps.forEach(l => l.material = lampOff); bolts.forEach(b => { b.position.x = SW - .3 + .1; b.userData.out = 0; }); coins.forEach(c => c.visible = false);
+  body.material = toon([C.blue, tint(C.green, .9), C.pink][safeI % 3]);
+  $('safeN').textContent = (safeI + 1) + '/' + SAFES; drawAlarm(); askLock();
+}
+// Сложность растёт за раунд: из 6 задач уровня берём ту, чей ответ по величине соответствует месту в раунде.
+function ramp(fn, i, n) { const c = Array.from({ length: 6 }, fn); c.sort((x, y) => Math.abs(+x.a || 0) - Math.abs(+y.a || 0)); return c[Math.round(i / Math.max(1, n - 1) * 5)]; }
+function askLock() {
+  state = 'choose'; setDial(['?', '?', '?', '?', '?', '?']); drawSlips(-1); lockButtons(true);
+  setNote(T('Замок ', 'Lock ') + (lock + 1) + T(' из ', ' of ') + LOCKS + (topic === 'vault' ? ' · ' + SAFE_NAMES[safeI] : ''), T('Какой замок вскрываем?', 'Which lock do we crack?'), T('Сложнее замок, больше очков. Клавиши 1, 2, 3', 'Harder lock, more points. Keys 1, 2, 3'));
+}
+function chooseLock(d) {
+  if (state !== 'choose' || over) return; door_d = d; lockButtons(false); MQ.sfx('stamp');
+  const gl = DOOR_LV[level][d];
+  prob = ramp(() => topic === 'vault' ? vaultProb(safeI, gl) : MQ.make(topic, gl, { n: 6 }), safeI * LOCKS + lock, SAFES * LOCKS);
+  firstTry = true; total++; setDial(prob.choices.slice(0, 6)); topK = 0;
+  setNote(LOCK_NAMES[d] + T(' замок', ' lock') + ' · +' + DOOR_PTS[d], prob.q.indexOf('?') >= 0 || prob.q.length > 24 ? prob.q : prob.q + (prob.q.indexOf('=') >= 0 ? ',  x = ?' : ' = ?'), T('Нажми на ответ на диске (или ← → и Enter)', 'Click the answer on the dial (or ← → and Enter)'));
+  state = 'solve';
+}
+function tryAnswer(k) {
+  if (state !== 'solve' || dialCross[k]) return;
+  state = 'spin';
+  spinTo(k, () => {
+    const s = dialLabels[k], sp = screenOf(dial);
+    if (G.check(prob, s)) {
+      if (firstTry) correct++;
+      const r = MQ.good(sp.x, sp.y - 60, { points: DOOR_PTS[door_d] }); score += r.points; $('score').textContent = score; MQ.hitstop(60); MQ.sfx('stamp');
+      const dig = R(0, 9); code.push(dig); lamps[lock].material = lampOn; bolts[lock].userData.out = 1; drawSlips(lock); lock++;
+      setNote(T('Щёлк!', 'Click!'), T('Цифра кода: ', 'Code digit: ') + dig, T('Запомни её, бумажка сейчас перевернётся', 'Remember it, the slip will flip over'));
+      state = 'show';
+      setTimeout(() => { drawSlips(-1); if (lock >= LOCKS) startCode(); else askLock(); }, 2300);
+    } else {
+      firstTry = false; dialCross[k] = true; drawDial(); raiseAlarm(sp, prob.ans, prob.explain); state = 'solve';
+    }
+  });
+}
+function raiseAlarm(sp, ans, ex) { alarm = Math.min(3, alarm + 1); drawAlarm(); beaconT = 1.6; MQ.bad(sp.x, sp.y - 40, { answer: ans, explain: ex }); score = Math.max(0, score - 5); $('score').textContent = score; }
+function startCode() {
+  state = 'code'; typed = []; codeMiss = 0; setDial(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']); drawSlips(-1);
+  setNote(T('Финал', 'Final'), T('Набери код по памяти', 'Dial the code from memory'), T('Нажимай цифры на диске или на клавиатуре', 'Click digits on the dial or type them'));
+}
+function typeDigit(k) {
+  if (state !== 'code') return; state = 'codeSpin';
+  spinTo(k, () => {
+    typed.push(k); state = 'code'; drawSlips(-1); MQ.sfx('pop');
+    if (typed.length < LOCKS) return;
+    if (typed.join('') === code.join('')) openSafe();
+    else {
+      codeMiss++; state = 'wrongCode'; const sp = screenOf(dial); raiseAlarm(sp, code.join(' '), T('Вот код. Посмотри и набери ещё раз', 'This is the code. Look and dial it again'));
+      $('slipRow').innerHTML = code.map(d => '<div class="slip show">' + d + '</div>').join('');
+      setTimeout(() => { typed = []; state = 'code'; drawSlips(-1); }, 2200);
+    }
+  });
+}
+function openSafe() {
+  state = 'open'; openT = 0; MQ.sfx('win'); const bonus = codeMiss ? 10 : 30; score += bonus; $('score').textContent = score;
+  MQ.callout(codeMiss ? T('Открыто!', 'Open!') : T('Код с первого раза!', 'First try code!'));
+  const sp = screenOf(dial); MQ.float(sp.x, sp.y - 90, '+' + bonus);
+  setTimeout(() => {
+    coins.forEach((c, i) => { c.visible = true; c.position.set(-.2 + Math.random() * .6, 1.7 + Math.random() * .4, SD / 2); c.userData.v.set((Math.random() - .5) * 3.5, 2.5 + Math.random() * 3, 1.8 + Math.random() * 2.2); c.userData.spin = Math.random() * 10; });
+    MQ.burst(sp.x, sp.y, 40, ['#FFE800', '#FF48B0', '#1F1D24']);
+  }, 700);
+  setTimeout(() => { safeI++; if (safeI >= SAFES) finish(); else startSafe(); }, 3000);
+}
+function finish() { over = true; state = 'idle'; MQ.result({ correct, total, score, title: T('Все сейфы вскрыты', 'All safes cracked') }); }
+function startRound(t, l) { topic = t; level = l; over = false; safeI = 0; score = 0; correct = 0; total = 0; $('score').textContent = 0; startSafe(); }
+
+// ---------- ввод ----------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tmpV = new THREE.Vector3();
+function screenOf(o) { o.getWorldPosition(tmpV); tmpV.project(cam); return { x: (tmpV.x + 1) / 2 * innerWidth, y: (1 - tmpV.y) / 2 * innerHeight }; }
+function slotAt(uv) { const x = uv.x - .5, y = uv.y - .5; if (Math.hypot(x, y) < .16) return -1; let a = Math.atan2(x, y); if (a < 0) a += Math.PI * 2; return Math.round(a / (Math.PI * 2 / dialN)) % dialN; }
+function act(k) { if (state === 'solve') tryAnswer(k); else if (state === 'code') typeDigit(k); }
+cv.addEventListener('pointerdown', e => {
+  if (over) return; ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
+  const h = ray.intersectObjects([dial, knob]);
+  if (!h.length) return;
+  if (h[0].object === knob) { act(topK); return; }
+  const k = slotAt(h[0].uv); act(k < 0 ? topK : k);
+});
+addEventListener('keydown', e => {
+  if (over || MQ.paused) return;
+  if (state === 'choose' && /^[123]$/.test(e.key)) { chooseLock(+e.key - 1); e.preventDefault(); return; }
+  if (state === 'code' && /^[0-9]$/.test(e.key)) { typeDigit(+e.key); e.preventDefault(); return; }
+  if ((state === 'solve' || state === 'code') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { let k = (topK + (e.key === 'ArrowRight' ? -1 : 1) + dialN) % dialN; spinTo(k); e.preventDefault(); return; }
+  if ((state === 'solve' || state === 'code') && (e.key === 'Enter' || e.key === ' ')) { act(topK); e.preventDefault(); }
+});
+MQ.autoplay = function () {
+  if (over) return;
+  if (state === 'choose') chooseLock(1);
+  else if (state === 'solve') { const k = dialLabels.findIndex(s => G.check(prob, s)); if (k >= 0) tryAnswer(k); }
+  else if (state === 'code') typeDigit(code[typed.length]);
+};
+
+// ---------- кадр ----------
+function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); S.refreshDots(); }
+addEventListener('resize', resize); resize();
+MQ.perf(renderer, () => S.refreshDots());
+const lookAt = new THREE.Vector3();
+let last = performance.now(), time = 0;
+function frame(t) {
+  const dt = Math.min(.1, (t - last) / 1000); last = t; time += dt;
+  // диск
+  if (Math.abs(dialTarget - dialRot) > .002) { dialRot += (dialTarget - dialRot) * Math.min(1, dt * 9); if (Math.abs(dialTarget - dialRot) < .01) { dialRot = dialTarget; if (onArrive) { const f = onArrive; onArrive = null; MQ.sfx('tick'); f(); } } }
+  else if (onArrive) { const f = onArrive; onArrive = null; f(); }
+  dial.rotation.z = dialRot;
+  bolts.forEach(b => { if (b.userData.out) { b.position.x += (SW - .3 - .35 - b.position.x) * Math.min(1, dt * 8); } });
+  // маячок тревоги
+  if (beaconT > 0) { beaconT -= dt; beacon.scale.setScalar(1 + .25 * Math.abs(Math.sin(time * 18))); beacon.material.color.setHex(Math.sin(time * 18) > 0 ? C.red : C.yellow); }
+  else { beacon.scale.setScalar(1); beacon.material.color.setHex(C.red); }
+  // дверь
+  if (openT >= 0) { openT += dt; const k = Math.min(1, openT / 1.1); hinge.rotation.y = -(1 - Math.pow(1 - k, 3)) * 1.9; }
+  coins.forEach(c => { if (!c.visible) return; const v = c.userData.v; v.y -= 12 * dt; c.position.addScaledVector(v, dt); c.rotation.x += c.userData.spin * dt; c.rotation.z += c.userData.spin * .6 * dt;
+    if (c.position.y < .05) { c.position.y = .05; v.y = Math.abs(v.y) * .35; v.x *= .7; v.z *= .7; c.userData.spin *= .6; } });
+  // камера: слегка справа, медленно дышит
+  const shift = Math.min(1.1, cam.aspect * .5);
+  cam.position.set(1.6 + Math.sin(time * .3) * .2 - shift * .4, 3.1 + Math.sin(time * .4) * .05, 9.3); lookAt.set(.3 - shift * .4, 1.85, 0); cam.lookAt(lookAt);
+  S.effect.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+bolts.forEach(b => b.userData.out = 0);
+requestAnimationFrame(frame);
+
+fontsReady().then(() => {
+  setDial(['?', '?', '?', '?', '?', '?']);
+  MQ.menu({
+    title: { ru: 'Взлом сейфа', en: 'Safe Cracker' },
+    intro: { ru: 'Выбирай замок, решай пример и крути диск на ответ. За каждый замок получишь цифру кода, запомни её: бумажка перевернётся. В конце набери код по памяти и забери золото.', en: 'Pick a lock, solve it and turn the dial to the answer. Each lock gives you one digit of the code: remember it, the slip flips over. Then dial the code from memory and grab the gold.' },
+    original: { id: 'vault', ru: 'Три сейфа урока', en: 'Lesson safes', hint: { ru: '34 × 11, 3x + 5 = 20, ловушки', en: '34 × 11, 3x + 5 = 20, tricks' } },
+    play: { ru: 'На дело', en: 'Crack it' },
+    onStart: startRound
+  });
+});
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="safe"><\/script>')</script>
+</body>
+</html>

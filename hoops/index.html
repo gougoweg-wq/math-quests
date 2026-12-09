@@ -1,47 +1,351 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hoop Maths</title>
-<script src="../kit.js?v=1" data-pause data-pos="tl"></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hoop Maths</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#070a12;color:#f4f6fb;font:800 20px/1.2 "Barlow Condensed",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
-canvas{position:fixed;inset:0;display:block}
-button{font:inherit;color:inherit;cursor:pointer;border:0}
-#hud{position:fixed;inset:0;pointer-events:none}
-#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;background:#0b1020e6;border-bottom:4px solid #ff7a1a;border-radius:6px;overflow:hidden;box-shadow:0 8px 24px #0009}
-#top div{padding:6px 20px;text-align:center;min-width:104px}#top small{display:block;font-size:14px;letter-spacing:1.5px;color:#9fb0cf}
-#top b{font:400 40px/1 Anton,sans-serif;letter-spacing:1px}#top .t b{color:#ffcf33}#top .s{background:#16203a}
-#mission{position:absolute;top:96px;left:50%;transform:translateX(-50%);max-width:92vw;background:#ff7a1a;color:#190b00;padding:6px 18px;border-radius:4px;font-size:clamp(20px,3vw,26px);text-align:center;white-space:nowrap}
-#quarter{position:absolute;left:16px;top:16px;font:400 24px Anton,sans-serif;text-shadow:0 2px 8px #000}#quarter span{color:#ffcf33;margin-left:8px;letter-spacing:2px}
-#mute{position:absolute;right:16px;top:14px;pointer-events:auto;background:#0b1020d9;border-radius:4px;padding:7px 12px;font-size:16px}
-#plan{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(760px,calc(100vw - 24px));background:#0b1020ee;border-top:4px solid #ffcf33;border-radius:6px;padding:12px 14px;pointer-events:auto;box-shadow:0 10px 30px #000a}
-.row{display:flex;align-items:center;gap:10px;margin:4px 0}.lbl{width:64px;color:#9fb0cf;font-size:18px;flex:none}
-#spots{display:flex;gap:7px;flex:1}.sp{flex:1;height:52px;background:#1a2542;border-radius:5px;font:400 26px Anton,sans-serif}.sp small{font:800 12px "Barlow Condensed";display:block;color:#9fb0cf}.sp.on{background:#ffcf33;color:#1a1200}.sp.on small{color:#4b3a00}.sp:disabled{opacity:.3;cursor:not-allowed}
-#balls{display:flex;gap:3px;flex:1;align-items:center;min-height:44px;flex-wrap:nowrap;overflow:hidden}.bl{width:clamp(22px,3.7vw,36px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 30%,#ffb066,#e8641a 58%,#8f3408);box-shadow:inset 0 0 0 1px #5a2206}
-.pm{width:50px;height:46px;background:#1a2542;border-radius:5px;font:400 28px Anton,sans-serif;flex:none}.pm:disabled{opacity:.3}
-#n{width:42px;text-align:center;font:400 32px Anton,sans-serif;color:#ffcf33;flex:none}
-#go{width:100%;height:52px;margin-top:6px;background:linear-gradient(#ff9a3d,#ff6a0e);color:#1c0b00;border-radius:5px;font:400 26px Anton,sans-serif;letter-spacing:1px}#go:disabled{background:#2a3350;color:#7d8aa8;cursor:not-allowed}
-#meter{position:absolute;right:26px;top:50%;width:34px;height:min(52vh,340px);transform:translateY(-50%);background:#0b1020e6;border:2px solid #fff5;border-radius:6px;overflow:hidden}#band{position:absolute;left:0;right:0;background:#35e07a}#pin{position:absolute;left:-2px;right:-2px;height:6px;background:#fff;box-shadow:0 0 10px #fff}
-#tip{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);font-size:26px;text-shadow:0 2px 8px #000;white-space:nowrap}
-#count{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:7px;max-width:94vw;flex-wrap:nowrap}#count i{font:400 30px Anton,sans-serif;background:#0b1020e6;padding:4px 13px;border-radius:4px;border-bottom:3px solid #35e07a;animation:pop .28s}#count i.b{border-color:#ff4b4b;color:#ff8b8b}#count i.w{border-color:#ffffff30;color:#ffffff80}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#board{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%);display:flex;background:var(--ink);border-radius:var(--r);overflow:hidden;border:3px solid var(--ink);box-shadow:5px 6px 0 var(--pink);pointer-events:none}
+#board div{padding:5px 16px 7px;text-align:center;color:var(--paper);min-width:92px}
+#board small{display:block;font:800 12px/1 var(--body);letter-spacing:.1em;opacity:.8;margin-bottom:3px}
+#board b{font:400 34px/1 var(--display)}
+#board .tg b{color:var(--yellow)}#board .sc{background:var(--blue)}#board .sc.over b{color:var(--bad)}
+#board.quiz{display:none}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.2deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);box-shadow:6px 7px 0 var(--ink);
+  padding:6px 20px 8px;font:400 clamp(26px,4.6vh,46px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop)}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}#sign:empty{display:none}
+#mission{position:absolute;left:50%;top:calc(max(54px,7vh) + 80px);transform:translateX(-50%);background:var(--yellow);border:2px solid var(--ink);border-radius:var(--r);padding:6px 14px;font:600 17px/1.25 var(--body);text-align:center;max-width:min(640px,92vw);pointer-events:none}
+#mission:empty{display:none}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#panel{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:14px;align-items:center;background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);box-shadow:6px 7px 0 var(--blue);padding:10px 12px}
+#panel.off{display:none}
+#panel h4{margin:0 0 5px;font:800 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#spots{display:flex;gap:6px}
+#spots button{appearance:none;width:52px;height:50px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);font:400 24px/1 var(--display);color:var(--ink);cursor:pointer;padding:0}
+#spots button[aria-pressed="true"]{background:var(--yellow);box-shadow:3px 3px 0 var(--ink)}
+#spots button:disabled{opacity:.3;cursor:not-allowed}
+.cnt{display:flex;align-items:center;gap:8px}
+.cnt button{appearance:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);font:400 22px/1 var(--display);color:var(--ink);cursor:pointer;padding:0}
+.cnt button:disabled{opacity:.3}
+.cnt span{font:400 30px/1 var(--display);min-width:36px;text-align:center}
+#meter{position:absolute;right:max(26px,4vw);top:50%;width:34px;height:min(46vh,320px);transform:translateY(-50%);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);overflow:hidden;display:none}
+#meter.on{display:block}
+#band{position:absolute;left:0;right:0;background:var(--ok);background-image:radial-gradient(rgba(31,29,36,.25) 28%,transparent 31%);background-size:6px 6px}
+#pin{position:absolute;left:-3px;right:-3px;height:7px;background:var(--pink);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));font:600 15px/1.3 var(--body);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;max-width:min(380px,40vw)}
+#tip:empty{display:none}
+#count{position:absolute;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 92px);transform:translateX(-50%);display:flex;gap:6px;pointer-events:none}
+#count i{font:400 22px/1 var(--display);font-style:normal;background:var(--paper);border:2px solid var(--ink);border-radius:6px;padding:5px 9px;animation:pop .3s var(--ease-pop)}
+#count i.over{background:var(--bad)}#count i.miss{color:var(--muted);font:600 14px/22px var(--body)}
 @keyframes pop{from{transform:scale(1.6)}}
-#toast{position:absolute;left:50%;top:32%;transform:translateX(-50%);font:400 clamp(44px,8vw,78px) Anton,sans-serif;letter-spacing:2px;text-shadow:0 4px 18px #000;opacity:0;transition:opacity .2s;white-space:nowrap}
-[hidden]{display:none!important}
-#ov{position:fixed;inset:0;display:grid;place-items:center;background:#05070dcc;padding:16px;z-index:5}
-#box{width:min(600px,100%);background:#0e1426;border-top:5px solid #ff7a1a;border-radius:6px;padding:22px 24px;text-align:center}
-#box h1{margin:0 0 6px;font:400 clamp(38px,7vw,56px) Anton,sans-serif;letter-spacing:1px}#box p{margin:6px 0;font-size:23px;color:#d6dff0}
-#box .eq{font:400 clamp(36px,6vw,48px) Anton,sans-serif;color:#ffcf33;margin:4px 0}#box .eq.g{color:#7cf0a8}#stars{font:400 36px Anton,sans-serif;color:#ffcf33;letter-spacing:6px}
-#act{margin-top:12px;background:linear-gradient(#ff9a3d,#ff6a0e);color:#1c0b00;border-radius:5px;padding:12px 40px;font:400 26px Anton,sans-serif;letter-spacing:1px}
-#load{height:6px;background:#fff2;border-radius:3px;overflow:hidden;margin-top:12px}#load i{display:block;height:100%;width:0;background:#ff7a1a}
-@media(min-aspect-ratio:4/3){#plan{left:16px;transform:none;width:min(350px,34vw);bottom:16px}.row{flex-wrap:wrap}#spots{flex-basis:100%}.lbl{width:auto}.sp small{display:none}#balls{flex-wrap:wrap;min-height:34px}.bl{width:22px}#mission{white-space:normal}}
-@media(max-height:560px){#mission{top:78px;font-size:18px}#top b{font-size:28px}#top small{font-size:12px}.sp{height:42px}#go{height:42px;font-size:20px}}
-</style></head><body>
-<div id="hud" hidden>
-<div id="quarter"></div><button id="mute" type="button">Sound off</button>
-<div id="top"><div class="t"><small>TARGET</small><b id="tgt">0</b></div><div class="s"><small>SCORE</small><b id="sc">0</b></div><div><small>BALLS</small><b id="bl">0</b></div></div>
-<div id="mission"></div>
-<div id="plan"><div class="row"><div class="lbl">Spot</div><div id="spots"></div></div><div class="row"><div class="lbl">Balls</div><button class="pm" id="minus" type="button">−</button><div id="balls"></div><div id="n">0</div><button class="pm" id="plus" type="button">+</button></div><button id="go" type="button">PLAY</button></div>
-<div id="meter" hidden><div id="band"></div><div id="pin"></div></div><div id="tip" hidden>Hold, then let go in the green</div><div id="count"></div><div id="toast"></div>
+@media (max-height:560px){#mission{top:max(62px,env(safe-area-inset-top,0px));left:max(14px,env(safe-area-inset-left,0px));transform:none;max-width:30vw;text-align:left;font-size:14px}#board b{font-size:26px}#spots button{width:44px;height:42px}}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="hoops"></script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="board"><div class="tg"><small id="lblT"></small><b id="tgt">0</b></div><div class="sc" id="scBox"><small id="lblS"></small><b id="sc">0</b></div><div><small id="lblB"></small><b id="bl">0</b></div></div>
+  <div id="sign"></div>
+  <div id="mission"></div>
+  <div id="hud"><div class="box"><span id="lblP"></span><b id="pn">1/8</b></div><div class="box"><span id="lblPts"></span><b id="pts">0</b></div></div>
+  <div id="count"></div>
+  <div id="panel"><div><h4 id="lblSpot"></h4><div id="spots"></div></div><div><h4 id="lblBalls"></h4><div class="cnt"><button type="button" id="minus">−</button><span id="n">1</span><button type="button" id="plus">+</button></div></div><button type="button" id="go" class="mq-btn pink big"></button></div>
+  <div id="meter"><div id="band"></div><div id="pin"></div></div>
+  <div id="tip"></div>
 </div>
-<div id="ov"><div id="box"><h1>Hoop Maths</h1><p>Loading the arena…</p><div id="load"><i></i></div></div></div>
-<script type="module" src="game.js?v=7"></script>
-</body></html>
+<script type="module">
+/* Hoop Maths. Урок: ты тренер и бросающий. Выбери точку (2, 3, 4, 5 или 10 очков) и число мячей так, чтобы набрать ровно
+   цель, потом забей все мячи (держи и отпусти в зелёной зоне). Другие темы: три кольца с ответами, попади в верное.
+   Точка 3 дальше: зелёная зона уже, очков больше. */
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { C, HEX, tint, toon, flat, setup, blob, fontsReady, drawLabel, fitSize, canvasTex } from './assets/riso.js';
+
+const T = MQ.t, G = MQ.Gen, R = G.R, $ = id => document.getElementById(id);
+document.title = T('Баскетбольная математика', 'Hoop Maths');
+document.getElementById('c').setAttribute('aria-label', T('Баскетбольная площадка', 'Basketball court'));
+$('lblT').textContent = T('ЦЕЛЬ', 'TARGET'); $('lblS').textContent = T('СЧЁТ', 'SCORE'); $('lblB').textContent = T('МЯЧИ', 'BALLS');
+$('lblP').textContent = T('Игра', 'Play'); $('lblPts').textContent = T('Очки', 'Points'); $('lblSpot').textContent = T('Точка', 'Spot'); $('lblBalls').textContent = T('Мячи', 'Balls');
+$('go').innerHTML = T('Играть', 'Play') + MQ.icon('play');
+if (!MQ.webgl()) { MQ.noGL(); throw new Error('no webgl'); }
+
+// ---------- урок ----------
+const PTS = [2, 3, 4, 5, 10], MAXB = 12, PLAYS = 8, QUIZ_N = 10;
+function lessonPlays(level) {
+  const out = [];
+  for (let i = 0; i < PLAYS; i++) {
+    if (level === 0) { const s = [2, 5, 10, 2, 5, 3, 10, 2][i]; out.push({ spot: s, target: s * (2 + Math.floor(i / 2) + R(0, 1)) }); }
+    else if (level === 1) { if (i % 2) { const b = R(3, 6), s = G.pick([2, 3, 4, 5]); out.push({ balls: b, target: s * b }); } else { const s = G.pick([3, 4, 5]); out.push({ spot: s, target: s * R(3, 8) }); } }
+    else { const t = G.pick([12, 15, 18, 20, 24, 30, 36, 40, 45, 50]); out.push({ target: t }); }
+  }
+  // сложность растёт за раунд: на уровнях 1–2 цели идут от меньшей к большей
+  return level === 0 ? out : out.sort((x, y) => x.target - y.target);
+}
+function minBalls(t) { let b = 99; PTS.forEach(p => { if (t % p === 0 && t / p <= MAXB) b = Math.min(b, t / p); }); return b; }
+
+// ---------- сцена ----------
+const cv = $('c');
+const S = setup(cv, { fogNear: 30, fogFar: 70, thickness: .006 }), renderer = S.renderer, scene = S.scene;
+S.sun.position.set(-3, 12, 9);
+const cam = new THREE.PerspectiveCamera(40, 1, .1, 200);
+const HOOP_Y = 3.05;
+// пол: доски и разметка, напечатанные на бумаге
+const floorTex = canvasTex(1024, 768, (g, w, h) => {
+  g.fillStyle = '#F4E3B0'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(31,29,36,.16)'; g.lineWidth = 3;
+  for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  const s = 34, X = x => w / 2 + x * s, Z = z => (z + 1.5) * s;
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(255,72,176,.55)'; g.fillRect(X(-2.45), Z(-1), 4.9 * s, 6.8 * s); g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = HEX.ink; g.lineWidth = 7; g.strokeRect(X(-2.45), Z(-1), 4.9 * s, 6.8 * s);
+  g.beginPath(); g.arc(X(0), Z(5.8), 1.8 * s, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(X(-6.6), Z(-1)); g.lineTo(X(-6.6), Z(1.6)); g.arc(X(0), Z(0), 7 * s, Math.PI - .363, .363, true); g.lineTo(X(6.6), Z(-1)); g.stroke();
+  g.strokeRect(X(-14), Z(-1), 28 * s, 30 * s);
+});
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(1024 / 34, 768 / 34), flat(0xffffff, { map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 768 / 34 / 2 - 1.5); scene.add(floor);
+// трибуны и болельщики
+const standM = toon(tint(C.blue, .55));
+for (let r = 0; r < 4; r++) { const st = new THREE.Mesh(new THREE.BoxGeometry(30, .7 + r * .7, 1), standM); st.position.set(0, (.7 + r * .7) / 2, -3.2 - r); scene.add(st); }
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), flat(tint(C.blue, .3))); wall.position.set(0, 10, -8); scene.add(wall);
+const crowd = []; const fanGeo = new THREE.CapsuleGeometry(.22, .35, 3, 8);
+const fans = new THREE.InstancedMesh(fanGeo, toon(0xffffff), 4 * 40); const FAN_COLS = [C.pink, C.yellow, C.blue, C.paper, C.green, C.red].map(h => new THREE.Color(h));
+let fi = 0; const M4 = new THREE.Matrix4();
+for (let r = 0; r < 4; r++) for (let i = 0; i < 40; i++) { if (Math.random() < .18) continue; const p = [-14 + i * .7 + Math.random() * .1, .7 + r * .7 + .45, -3.2 - r]; crowd.push(p.concat([Math.random() * 6])); M4.makeTranslation(p[0], p[1], p[2]); fans.setMatrixAt(fi, M4); fans.setColorAt(fi, FAN_COLS[(i + r * 3) % 6]); fi++; }
+fans.count = fi; fans.instanceMatrix.needsUpdate = true; fans.instanceColor.needsUpdate = true; scene.add(fans);
+// кольцо
+const rimGeo = new THREE.TorusGeometry(.27, .03, 8, 28), netGeo = (function () { const p = []; const S2 = 12, L = 4; for (let i = 0; i < S2; i++) for (let l = 0; l < L; l++) { const r0 = .26 - .09 * l / L, r1 = .26 - .09 * (l + 1) / L, a = i / S2 * 6.283 + l * .26, b = (i + 1) / S2 * 6.283 + (l + 1) * .26, c = (i - 1) / S2 * 6.283 + (l + 1) * .26; p.push(Math.cos(a) * r0, -l * .1, Math.sin(a) * r0, Math.cos(b) * r1, -(l + 1) * .1, Math.sin(b) * r1, Math.cos(a) * r0, -l * .1, Math.sin(a) * r0, Math.cos(c) * r1, -(l + 1) * .1, Math.sin(c) * r1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; })();
+const netM = new THREE.LineBasicMaterial({ color: C.ink });
+function makeHoop(x, boardW) {
+  const g = new THREE.Group(); g.position.set(x, 0, 0);
+  const board = new THREE.Mesh(new RoundedBoxGeometry(boardW, 1.05, .08, 2, .03), toon(C.paper)); board.position.set(0, HOOP_Y + .45, -.5); g.add(board);
+  const sq = new THREE.Mesh(new THREE.PlaneGeometry(.6, .45), flat(C.pink)); sq.position.set(0, HOOP_Y + .3, -.455); g.add(sq);
+  const sq2 = new THREE.Mesh(new THREE.PlaneGeometry(.48, .33), flat(C.paper)); sq2.position.set(0, HOOP_Y + .3, -.45); g.add(sq2);
+  const rim = new THREE.Mesh(rimGeo, toon(C.pink)); rim.rotation.x = Math.PI / 2; rim.position.set(0, HOOP_Y, -.1); g.add(rim);
+  const net = new THREE.LineSegments(netGeo, netM); net.position.set(0, HOOP_Y, -.1); g.add(net);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, HOOP_Y + .5, 10), toon(C.ink)); post.position.set(0, (HOOP_Y + .5) / 2, -1.1); g.add(post);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .6), toon(C.ink)); arm.position.set(0, HOOP_Y + .45, -.8); g.add(arm);
+  g.userData = { rim, net, board, rimPos: new THREE.Vector3(x, HOOP_Y, -.1) };
+  scene.add(g); return g;
+}
+const mainHoop = makeHoop(0, 1.8);
+const QX = [-3, 0, 3]; const quizHoops = QX.map(x => makeHoop(x, 1.3));
+const quizLabels = quizHoops.map(h => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .95), flat(0xffffff)); m.position.set(0, HOOP_Y + 1.55, -.45); h.add(m); h.userData.label = m; return m; });
+function setLabel(i, text, crossed, selected) {
+  const m = quizLabels[i]; if (m.material.map) m.material.map.dispose();
+  m.material.map = canvasTex(256, 144, (g, w, h) => { g.fillStyle = selected ? HEX.yellow : HEX.paper; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 16); g.fill(); g.lineWidth = 8; g.strokeStyle = HEX.ink; g.stroke();
+    const fs = fitSize(g, text, 84, w - 50); g.globalAlpha = crossed ? .3 : 1; drawLabel(g, text, w / 2 + 4, h / 2 + 3, fs, HEX.pink); drawLabel(g, text, w / 2, h / 2, fs, HEX.ink); g.globalAlpha = 1;
+    if (crossed) { g.strokeStyle = HEX.red; g.lineWidth = 12; g.beginPath(); g.moveTo(60, 24); g.lineTo(w - 60, h - 24); g.moveTo(w - 60, 24); g.lineTo(60, h - 24); g.stroke(); } });
+  m.material.needsUpdate = true;
+}
+// точки на полу
+const SPOT_POS = { 2: [0, 2.2], 3: [-3.4, 3], 4: [3.4, 3], 5: [0, 4.0], 10: [5.0, 4.6] }, QSPOT = { 2: [0, 2.6], 3: [0, 5.2] };
+const discs = {};
+function discTex(p, on) { return canvasTex(256, 256, (g) => { g.fillStyle = on ? HEX.yellow : HEX.paper; g.beginPath(); g.arc(128, 128, 118, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = HEX.ink; g.stroke(); drawLabel(g, String(p), 132, 134, 120, HEX.pink); drawLabel(g, String(p), 128, 130, 120, HEX.ink); }); }
+PTS.forEach(p => { const m = new THREE.Mesh(new THREE.CircleGeometry(.8, 32), flat(0xffffff, { map: discTex(p, false), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.y = .02; m.userData = { p, off: m.material.map, on: discTex(p, true) }; scene.add(m); discs[p] = m; });
+// мяч
+const ballTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#FF7A3D'; g.fillRect(0, 0, w, h); g.strokeStyle = HEX.ink; g.lineWidth = 6; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.moveTo(w / 4, 0); g.lineTo(w / 4, h); g.moveTo(w * .75, 0); g.lineTo(w * .75, h); g.stroke(); });
+const ball = new THREE.Mesh(new THREE.SphereGeometry(.16, 20, 14), new THREE.MeshToonMaterial({ map: ballTex })); ball.visible = false; scene.add(ball);
+const bBlob = blob(.3); scene.add(bBlob);
+// игрок: простая фигурка в майке
+const player = new THREE.Group(); scene.add(player);
+{ const body = new THREE.Mesh(new THREE.CapsuleGeometry(.32, .9, 4, 10), toon(C.blue)); body.position.y = 1.15; player.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.26, 14, 10), toon(C.yellow)); head.position.y = 2.0; player.add(head);
+  const num = new THREE.Mesh(new THREE.PlaneGeometry(.4, .4), flat(0xffffff, { map: canvasTex(64, 64, g => { drawLabel(g, '7', 32, 34, 52, HEX.paper); }), transparent: true })); num.position.set(0, 1.2, -.33); num.rotation.y = Math.PI; player.add(num);
+  [-1, 1].forEach(s => { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.1, .5, 3, 6), toon(C.ink)); leg.position.set(s * .14, .38, 0); player.add(leg); });
+  const pb = blob(.5); pb.position.y = .015; player.add(pb); }
+
+// ---------- состояние ----------
+let topic = 'hoops', level = 0, mode = 'lesson', plays = [], pi = 0, play_ = null, spot = 2, balls = 1, score = 0, left = 0, fails = 0, points = 0, correct = 0, over = true;
+let phase = 'idle', prob = null, qSel = 1, qCross = [false, false, false], qLabels = [], firstTry = true;
+let hold = false, power = 0, pdir = 1, bandLo = .5, bandHi = .7, flight = null;
+const vel = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), tmp = new THREE.Vector3();
+function bandW() { const base = [.3, .24, .19][level]; return mode === 'quiz' ? (spot === 3 ? base * .72 : base) : base * (spot >= 5 ? .8 : 1); }
+function spotXZ() { return (mode === 'quiz' ? QSPOT : SPOT_POS)[spot]; }
+function setMission(t) { $('mission').textContent = t || ''; }
+function renderLesson() {
+  const p = play_; $('tgt').textContent = p.target; $('sc').textContent = score; $('bl').textContent = phase === 'plan' ? balls : left; $('scBox').classList.toggle('over', score > p.target);
+  $('spots').innerHTML = PTS.map(x => '<button type="button" data-p="' + x + '" aria-pressed="' + (x === spot) + '"' + (p.spot != null && p.spot !== x ? ' disabled' : '') + '>' + x + '</button>').join('');
+  $('n').textContent = balls; $('minus').disabled = p.balls != null || balls <= 1; $('plus').disabled = p.balls != null || balls >= MAXB;
+  PTS.forEach(x => { const d = discs[x]; d.visible = true; const xz = SPOT_POS[x]; d.position.x = xz[0]; d.position.z = xz[1]; d.material.map = x === spot ? d.userData.on : d.userData.off; d.material.opacity = p.spot != null && p.spot !== x ? .3 : 1; d.scale.setScalar(x === spot ? 1.2 : 1); });
+}
+function renderQuiz() {
+  PTS.forEach(x => { const d = discs[x]; d.visible = x === 2 || x === 3; if (d.visible) { d.position.x = QSPOT[x][0]; d.position.z = QSPOT[x][1]; d.material.map = x === spot ? d.userData.on : d.userData.off; d.material.opacity = 1; d.scale.setScalar(x === spot ? 1.2 : 1); } });
+  qLabels.forEach((s, i) => setLabel(i, s, qCross[i], i === qSel));
+}
+function placePlayer() { const xz = spotXZ(); player.position.set(xz[0] + .35, 0, xz[1] + .45); player.lookAt(xz[0] * .3, 0, -.1); ball.visible = true; ball.position.set(xz[0] + .2, 1.95, xz[1] + .1); }
+function startRound(t, l) {
+  topic = t; level = l; over = false; pi = 0; points = 0; correct = 0; $('pts').textContent = 0;
+  mode = t === 'hoops' ? 'lesson' : 'quiz';
+  mainHoop.visible = mode === 'lesson'; quizHoops.forEach(h => h.visible = mode === 'quiz');
+  $('board').classList.toggle('quiz', mode === 'quiz'); $('sign').textContent = '';
+  if (mode === 'lesson') { plays = lessonPlays(l); startPlay(); } else { spot = 2; nextQuiz(); }
+}
+// урок
+function startPlay() {
+  play_ = plays[pi]; phase = 'plan'; score = 0; fails = 0; spot = play_.spot || 2; balls = play_.balls || 1; $('count').innerHTML = ''; meter(false);
+  $('pn').textContent = (pi + 1) + '/' + PLAYS; $('panel').classList.remove('off');
+  setMission(play_.spot ? T('Каждый бросок даёт ' + play_.spot + ' очка. Сколько мячей нужно, чтобы набрать ровно ' + play_.target + '?', 'Every basket from this spot scores ' + play_.spot + '. How many balls do you need to score exactly ' + play_.target + '?')
+    : play_.balls ? T('У тебя ' + play_.balls + ' мячей. С какой точки бросать, чтобы набрать ровно ' + play_.target + '?', 'You have ' + play_.balls + ' balls. Which spot should you shoot from to score exactly ' + play_.target + '?')
+    : T('Набери ровно ' + play_.target + '. Точку и мячи выбираешь сам. Меньше мячей = больше звёзд', 'Score exactly ' + play_.target + '. You pick the spot and the balls. Fewer balls = more stars'));
+  $('tip').textContent = ''; renderLesson(); placePlayer();
+}
+function lessonGo() {
+  if (phase !== 'plan' || over) return; phase = 'aim'; left = balls; score = 0; $('panel').classList.add('off'); $('count').innerHTML = '';
+  setMission(spot + ' × ' + balls + T(': забей все мячи', ': sink every ball')); $('tip').textContent = T('Зажми кнопку мыши или пробел, отпусти в зелёной зоне', 'Hold the mouse button or Space, let go in the green');
+  renderLesson(); placePlayer(); meter(true);
+}
+$('spots').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || phase !== 'plan') return; spot = +b.dataset.p; MQ.sfx('tick'); renderLesson(); placePlayer(); });
+$('minus').onclick = () => { if (phase === 'plan' && balls > 1) { balls--; MQ.sfx('tick'); renderLesson(); } };
+$('plus').onclick = () => { if (phase === 'plan' && balls < MAXB) { balls++; MQ.sfx('tick'); renderLesson(); } };
+$('go').onclick = lessonGo;
+function lessonShotDone(made) {
+  const c = $('count');
+  if (made) { score += spot; left--; const i = document.createElement('i'); i.textContent = score; if (score > play_.target) i.className = 'over'; c.appendChild(i); cheer = 1.2; MQ.sfx('pop'); }
+  else { const i = document.createElement('i'); i.className = 'miss'; i.textContent = T('мимо', 'miss'); c.appendChild(i); while (c.children.length > 14) c.firstChild.remove(); }
+  renderLesson();
+  if (left > 0) { setTimeout(() => { if (!over) { phase = 'aim'; placePlayer(); } }, made ? 450 : 650); return; }
+  phase = 'judge'; meter(false);
+  setTimeout(() => {
+    const t = play_.target, sp = { x: innerWidth / 2, y: innerHeight * .35 };
+    if (score === t) {
+      const st = fails ? 1 : balls <= minBalls(t) ? 3 : 2; if (!fails) correct++;
+      const r = MQ.good(sp.x, sp.y, { points: 10 * st }); points += r.points; $('pts').textContent = points; MQ.hitstop(60); cheer = 2.5;
+      MQ.callout(T('Ровно ' + t + '!', 'Exactly ' + t + '!')); setMission(spot + ' × ' + balls + ' = ' + t + (st === 2 ? T(' · можно меньше мячей', ' · fewer balls would do') : ''));
+      setTimeout(() => { pi++; if (pi >= PLAYS) finish(); else startPlay(); }, 1700);
+    } else {
+      fails++; const got = spot * balls;
+      MQ.bad(sp.x, sp.y, { answer: t % spot === 0 && t / spot <= MAXB ? spot + ' × ' + t / spot : t, explain: spot + ' × ' + balls + ' = ' + got + (got > t ? T(', это больше ', ', more than ') : T(', это меньше ', ', less than ')) + t + (t % spot === 0 ? '. ' + t + ' ÷ ' + spot + ' = ' + t / spot : T('. ' + t + ' не делится на ' + spot, '. ' + t + ' is not a multiple of ' + spot)), ms: 3400 });
+      setMission(got > t ? T('Перебор! Нужно было ' + t, 'Too many! You needed ' + t) : T('Не хватает! Нужно было ' + t, 'Not enough! You needed ' + t));
+      setTimeout(() => { phase = 'plan'; score = 0; $('count').innerHTML = ''; $('panel').classList.remove('off'); $('tip').textContent = ''; renderLesson(); placePlayer(); }, 1900);
+    }
+  }, 700);
+}
+// викторина
+// Сложность растёт за раунд: из 6 задач уровня берём ту, чей ответ по величине соответствует месту в раунде.
+function ramp(fn, i, n) { const c = Array.from({ length: 6 }, fn); c.sort((x, y) => Math.abs(+x.a || 0) - Math.abs(+y.a || 0)); return c[Math.round(i / Math.max(1, n - 1) * 5)]; }
+function nextQuiz() {
+  prob = ramp(() => MQ.make(topic, level, { n: 3 }), pi, QUIZ_N); firstTry = true; qCross = [false, false, false]; qLabels = prob.choices.slice(0, 3); qSel = 1; phase = 'aim';
+  const s = $('sign'); s.classList.add('swap'); setTimeout(() => { s.innerHTML = MQ.fmt(prob.q.indexOf('?') >= 0 ? prob.q : prob.q + (prob.q.indexOf('=') >= 0 ? ',  x = ?' : ' = ?')); s.classList.remove('swap'); }, 120);
+  $('pn').textContent = (pi + 1) + '/' + QUIZ_N; $('panel').classList.add('off'); setMission('');
+  $('tip').textContent = T('Выбери кольцо с ответом (клик или ← →), зажми и отпусти в зелёной зоне. Точка 3 дальше: больше очков', 'Pick the hoop with the answer (click or ← →), hold and let go in the green. Spot 3 is further: more points');
+  renderQuiz(); placePlayer(); meter(true);
+}
+function quizShotDone(made) {
+  if (!made) { setTimeout(() => { if (!over) { phase = 'aim'; placePlayer(); } }, 600); return; }
+  const s = qLabels[qSel], v = quizHoops[qSel].userData.rimPos.clone().project(cam), sp = { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight - 40 };
+  if (G.check(prob, s)) {
+    if (firstTry) correct++; cheer = 2; const r = MQ.good(sp.x, sp.y, { points: spot === 3 ? 15 : 10 }); points += r.points; $('pts').textContent = points; MQ.hitstop(60);
+    phase = 'judge'; setTimeout(() => { pi++; if (pi >= QUIZ_N) finish(); else nextQuiz(); }, 900);
+  } else {
+    firstTry = false; qCross[qSel] = true; qSel = qCross.findIndex(x => !x); renderQuiz(); MQ.bad(sp.x, sp.y, { answer: prob.ans, explain: prob.explain });
+    setTimeout(() => { if (!over) { phase = 'aim'; placePlayer(); } }, 700);
+  }
+}
+function finish() { over = true; phase = 'idle'; meter(false); $('panel').classList.add('off'); cheer = 3; MQ.result({ correct, total: mode === 'lesson' ? PLAYS : QUIZ_N, score: points, title: T('Финальная сирена', 'Final buzzer') }); }
+
+// ---------- бросок ----------
+function meter(on) { $('meter').classList.toggle('on', on); if (on) { const w = bandW(), c = .62; bandLo = c - w / 2; bandHi = c + w / 2; $('band').style.bottom = bandLo * 100 + '%'; $('band').style.height = w * 100 + '%'; power = 0; } }
+function startHold() { if (phase !== 'aim' || over || MQ.paused) return; hold = true; power = 0; pdir = 1; }
+function release() { if (!hold || phase !== 'aim') return; hold = false; throwBall(power >= bandLo && power <= bandHi, power < bandLo); }
+function throwBall(made, short) {
+  phase = 'flight'; MQ.sfx('whoosh');
+  const rp = (mode === 'quiz' ? quizHoops[qSel] : mainHoop).userData.rimPos;
+  from.copy(ball.position); to.copy(rp);
+  tmp.set(from.x - rp.x, 0, from.z - rp.z).normalize();
+  if (!made) { if (short) to.addScaledVector(tmp, .3).setY(HOOP_Y + .03); else to.set(rp.x - tmp.x * .05, HOOP_Y + .55, rp.z - .32); }
+  const dist = from.distanceTo(to);
+  flight = { t: 0, T: .7 + dist * .045, peak: Math.max(from.y, to.y) + 1 + dist * .2, made, short, dir: tmp.clone() };
+}
+function shotLanded() {
+  const f = flight; flight = null;
+  if (f.made) { vel.set(0, -4, 0); const h = mode === 'quiz' ? quizHoops[qSel] : mainHoop; h.userData.net.scale.y = 1.6; }
+  else { MQ.sfx('thud'); vel.set(f.dir.x * (f.short ? 1.6 : .8) + (Math.random() - .5), 2, f.dir.z * 2.2 + .5); }
+  phase = 'loose';
+  if (mode === 'lesson') lessonShotDone(f.made); else quizShotDone(f.made);
+}
+
+// ---------- ввод ----------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+cv.addEventListener('pointerdown', e => {
+  if (over) return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
+  if (mode === 'lesson' && phase === 'plan') { const h = ray.intersectObjects(Object.values(discs).filter(d => d.visible)); if (h.length) { const p = h[0].object.userData.p; if (play_.spot == null || play_.spot === p) { spot = p; MQ.sfx('tick'); renderLesson(); placePlayer(); } } return; }
+  if (mode === 'quiz' && phase === 'aim') {
+    const hd = ray.intersectObjects([discs[2], discs[3]]); if (hd.length) { spot = hd[0].object.userData.p; MQ.sfx('tick'); renderQuiz(); placePlayer(); meter(true); return; }
+    const hh = ray.intersectObjects(quizHoops, true); if (hh.length) { let o = hh[0].object; while (o && quizHoops.indexOf(o) < 0) o = o.parent; const i = quizHoops.indexOf(o); if (i >= 0 && !qCross[i] && i !== qSel) { qSel = i; MQ.sfx('tick'); renderQuiz(); } }
+  }
+  startHold();
+});
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+addEventListener('keydown', e => {
+  if (over || MQ.paused) return;
+  if (e.code === 'Space') { if (!e.repeat) startHold(); e.preventDefault(); return; }
+  if (mode === 'quiz' && phase === 'aim' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { let k = qSel; for (let n = 0; n < 3; n++) { k = (k + (e.key === 'ArrowRight' ? 1 : 2)) % 3; if (!qCross[k]) break; } qSel = k; MQ.sfx('tick'); renderQuiz(); e.preventDefault(); }
+  if (mode === 'quiz' && phase === 'aim' && (e.key === '2' || e.key === '3')) { spot = +e.key; renderQuiz(); placePlayer(); meter(true); }
+  if (mode === 'lesson' && phase === 'plan') {
+    if (e.key === 'ArrowUp' || e.key === '+') { $('plus').click(); e.preventDefault(); }
+    if (e.key === 'ArrowDown' || e.key === '-') { $('minus').click(); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const ok = PTS.filter(p => play_.spot == null || play_.spot === p); let k = ok.indexOf(spot); k = (k + (e.key === 'ArrowRight' ? 1 : ok.length - 1)) % ok.length; spot = ok[k]; renderLesson(); placePlayer(); e.preventDefault(); }
+    if (e.key === 'Enter') { lessonGo(); e.preventDefault(); }
+  }
+});
+addEventListener('keyup', e => { if (e.code === 'Space') release(); });
+MQ.autoplay = function () {
+  if (over) return;
+  if (mode === 'lesson' && phase === 'plan') {
+    const t = play_.target; let best = null;
+    PTS.forEach(p => { if (play_.spot != null && p !== play_.spot) return; if (t % p) return; const b = t / p; if (b > MAXB || (play_.balls != null && b !== play_.balls)) return; if (!best || b < best[1]) best = [p, b]; });
+    if (best) { spot = best[0]; balls = best[1]; renderLesson(); lessonGo(); } return;
+  }
+  if (phase === 'aim') {
+    if (mode === 'quiz') { const i = qLabels.findIndex((s, k) => !qCross[k] && G.check(prob, s)); if (i >= 0 && i !== qSel) { qSel = i; renderQuiz(); } }
+    power = (bandLo + bandHi) / 2; hold = true; release();
+  }
+};
+
+// ---------- кадр ----------
+function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); S.refreshDots(); }
+addEventListener('resize', resize); resize();
+MQ.perf(renderer, () => S.refreshDots());
+let last = performance.now(), time = 0, cheer = 0; const look = new THREE.Vector3(0, 2.6, 3);
+function frame(t) {
+  const dt = Math.min(.25, (t - last) / 1000); last = t; time += dt;
+  if (hold && phase === 'aim') { power += pdir * dt * .85; if (power >= 1) { power = 1; pdir = -1; } if (power <= 0) { power = 0; pdir = 1; } }
+  $('pin').style.bottom = 'calc(' + (power * 100) + '% - 3px)';
+  if (flight) { const f = flight; f.t += dt / f.T; const u = Math.min(1, f.t); tmp.lerpVectors(from, to, u); tmp.y += (f.peak - Math.max(from.y, to.y)) * 4 * u * (1 - u); ball.position.copy(tmp); ball.rotation.x -= dt * 9; if (u >= 1) shotLanded(); }
+  else if (phase === 'loose' || phase === 'judge') {
+    vel.y -= 9.8 * dt; ball.position.addScaledVector(vel, dt); ball.rotation.x -= vel.length() * dt * 2;
+    if (ball.position.y < .16) { ball.position.y = .16; vel.y = Math.abs(vel.y) * .55; vel.x *= .8; vel.z *= .8; }
+  }
+  bBlob.position.set(ball.position.x, .015, ball.position.z); bBlob.visible = ball.visible; bBlob.scale.setScalar(Math.max(.3, 1 - ball.position.y * .15));
+  [mainHoop].concat(quizHoops).forEach(h => { const n = h.userData.net; n.scale.y += (1 - n.scale.y) * Math.min(1, dt * 8); });
+  if (hold) player.scale.y = 1 - power * .08; else player.scale.y += (1 - player.scale.y) * Math.min(1, dt * 10);
+  if (cheer > 0) { cheer = Math.max(0, cheer - dt); for (let i = 0; i < fans.count; i++) { const p = crowd[i]; M4.makeTranslation(p[0], p[1] + Math.abs(Math.sin(time * 9 + p[3])) * .25 * Math.min(1, cheer), p[2]); fans.setMatrixAt(i, M4); } fans.instanceMatrix.needsUpdate = true; }
+  cam.position.set(Math.sin(time * .2) * .4, 7, 16); cam.lookAt(look);
+  S.effect.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+fontsReady().then(() => {
+  setLabel(0, '?'); setLabel(1, '?'); setLabel(2, '?'); quizHoops.forEach(h => h.visible = false); placePlayer();
+  MQ.menu({
+    title: { ru: 'Баскетбольная математика', en: 'Hoop Maths' },
+    intro: { ru: 'Ты и тренер, и бросающий. Выбери точку и число мячей, чтобы набрать ровно нужный счёт, и забей каждый мяч. В других темах бросай в кольцо с верным ответом.', en: 'You are the coach and the shooter. Pick the spot and the number of balls to score exactly the target, then sink every shot. In other topics, shoot into the hoop with the right answer.' },
+    original: { id: 'hoops', ru: 'Точка × мячи = цель', en: 'Spot × balls = target', hint: { ru: '3 × ? = 18', en: '3 × ? = 18' } },
+    play: { ru: 'Тип-офф', en: 'Tip off' },
+    onStart: startRound
+  });
+});
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="hoops"><\/script>')</script>
+</body>
+</html>

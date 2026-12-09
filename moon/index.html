@@ -4,235 +4,271 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Moon Hopper</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800;900&display=swap">
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
 <style>
-*{box-sizing:border-box;margin:0}
-html,body{height:100%;background:#05070f;color:#fff;font-family:"Nunito",system-ui,sans-serif;overflow:hidden}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block}
-.hud{position:fixed;left:0;right:0;pointer-events:none}
-#top{top:14px;display:flex;justify-content:space-between;align-items:flex-start;padding:0 16px;gap:12px}
-.pill{pointer-events:auto;background:#0d1530d9;border:1px solid #2a3a6a;border-radius:16px;padding:10px 16px;backdrop-filter:blur(6px)}
-#mission{font:800 clamp(22px,3.2vw,34px) "Baloo 2",sans-serif;line-height:1.1}
-#mission b{color:#ffd23f}
-#lvl{font:700 15px "Nunito";color:#9fb2e0;margin-top:2px}
-#stars{font:800 22px "Baloo 2";white-space:nowrap}
-#panel{bottom:14px;display:flex;justify-content:center;padding:0 12px}
-#ctrl{pointer-events:auto;background:#0d1530e6;border:1px solid #2a3a6a;border-radius:22px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:center;max-width:880px;backdrop-filter:blur(6px)}
-.grp{display:flex;align-items:center;gap:10px}
-.lab{font:800 16px "Nunito";color:#9fb2e0;text-transform:uppercase;letter-spacing:1px}
-.boot{font:800 26px "Baloo 2";min-width:64px;height:58px;border-radius:14px;border:2px solid #2f4580;background:#16224a;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;transition:.15s}
-.boot small{font:700 13px "Nunito";color:#9fb2e0}
-.boot.on{background:#ffd23f;color:#1a1530;border-color:#ffd23f;transform:translateY(-2px);box-shadow:0 6px 18px #ffd23f55}
-.boot.on small{color:#4a3c10}
-.boot:disabled{opacity:.25;cursor:not-allowed}
-.pm{font:800 30px "Baloo 2";width:52px;height:52px;border-radius:50%;border:2px solid #2f4580;background:#16224a;color:#fff;cursor:pointer}
-#hops{font:800 40px "Baloo 2";min-width:56px;text-align:center;color:#ffd23f}
-#go{font:800 26px "Baloo 2";height:58px;padding:0 30px;border-radius:16px;border:none;background:#35e07a;color:#062a14;cursor:pointer;box-shadow:0 5px 0 #1f9c52}
-#go:disabled{background:#2a3350;color:#6d7a98;box-shadow:none;cursor:not-allowed}
-#hint{font:800 16px "Nunito";height:40px;padding:0 14px;border-radius:12px;border:1px solid #2f4580;background:transparent;color:#9fb2e0;cursor:pointer}
-#say{position:fixed;left:50%;top:22%;transform:translateX(-50%);text-align:center;pointer-events:none;max-width:92vw}
-#say .eq{font:800 clamp(40px,7vw,84px) "Baloo 2";color:#ffd23f;text-shadow:0 4px 24px #000;opacity:0;transition:opacity .25s}
-#say .msg{font:800 clamp(18px,2.6vw,28px) "Nunito";text-shadow:0 2px 12px #000;opacity:0;transition:opacity .25s;margin-top:6px}
-#say .show{opacity:1}
-#next{pointer-events:auto;margin-top:16px;font:800 24px "Baloo 2";padding:10px 30px;border-radius:16px;border:none;background:#ffd23f;color:#1a1530;cursor:pointer;display:none;box-shadow:0 5px 0 #b8901a}
-#count{position:fixed;left:50%;top:11%;transform:translateX(-50%);font:800 clamp(26px,3.4vw,42px) "Baloo 2";color:#cfe0ff;text-shadow:0 2px 10px #000;pointer-events:none;white-space:nowrap}
-#intro,#end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05070fcc;z-index:5;padding:16px}
-#end{display:none}
-.card{background:#0d1530;border:1px solid #2a3a6a;border-radius:24px;padding:28px 30px;max-width:560px;text-align:center}
-.card h1{font:800 46px "Baloo 2";color:#ffd23f;line-height:1}
-.card p{font:700 20px "Nunito";color:#d6e0fa;margin:14px 0;line-height:1.4}
-.card button{font:800 26px "Baloo 2";padding:10px 34px;border-radius:16px;border:none;background:#35e07a;color:#062a14;cursor:pointer;box-shadow:0 5px 0 #1f9c52;margin-top:6px}
-#skip{position:fixed;right:12px;bottom:8px;font:700 12px "Nunito";color:#55618a;background:none;border:none;cursor:pointer;z-index:2}
-#credit{position:fixed;left:12px;bottom:8px;font:700 11px "Nunito";color:#55618a}
-@media (max-width:640px){.boot{min-width:54px;height:50px;font-size:22px}#go{height:50px;font-size:22px;padding:0 20px}}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#sign{position:absolute;left:50%;top:max(58px,7.5vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(26px,4.6vh,48px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop);max-width:calc(100vw - 40px)}
+#sign small{display:block;font:800 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-shadow:none;margin-bottom:5px}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#count{position:absolute;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 132px);transform:translateX(-50%);display:flex;gap:6px;pointer-events:none;max-width:94vw;overflow:hidden}
+#count i{font:400 20px/1 var(--display);font-style:normal;background:var(--paper);border:2px solid var(--ink);border-radius:6px;padding:5px 8px;animation:pop .3s var(--ease-pop)}
+#count i.last{background:var(--yellow)}#count i.bad{background:var(--bad)}
+@keyframes pop{from{transform:scale(1.6)}}
+#panel{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:12px;align-items:stretch;background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);box-shadow:6px 7px 0 var(--blue);padding:10px 12px;transition:opacity .2s}
+#panel.off{opacity:.45;pointer-events:none}
+#boots{display:flex;gap:8px}
+.boot{border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:96px;cursor:pointer}
+.boot.sel{background:var(--yellow);box-shadow:3px 3px 0 var(--ink)}
+.boot .t{display:flex;align-items:center;gap:6px;font:800 12px/1 var(--body);color:var(--muted)}
+.boot .t b{font:400 26px/1 var(--display);color:var(--ink)}
+.boot .t svg{width:26px;height:22px}
+.cnt{display:flex;align-items:center;gap:6px}
+.cnt button{appearance:none;width:32px;height:32px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);font:400 20px/1 var(--display);color:var(--ink);cursor:pointer;padding:0}
+.cnt button:active{transform:translateY(2px)}
+.cnt span{font:400 24px/1 var(--display);min-width:30px;text-align:center}
+#side{display:flex;flex-direction:column;gap:6px;justify-content:center;min-width:170px}
+#plan{font:400 17px/1.15 var(--display);color:var(--ink);text-align:center;min-height:20px;white-space:nowrap}
+#go{min-height:58px}
+@media (max-height:560px){#panel{padding:6px 8px}.boot{min-width:84px;padding:4px 6px}.cnt button{width:28px;height:28px}#go{min-height:48px;font-size:20px}#count{bottom:calc(max(14px,env(safe-area-inset-bottom,0px)) + 112px)}}
 </style>
-<script src="../kit.js?v=1" data-pause data-pos="lm"></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="moon"></script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
 </head>
 <body>
-<canvas id="c"></canvas>
-
-<div class="hud" id="top">
-  <div class="pill"><div id="mission">Land on <b>?</b></div><div id="lvl"></div></div>
-  <div class="pill" id="stars">★ 0</div>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblMis"></span><b id="mis">1/8</b></div><div class="box"><span id="lblStars"></span><b id="stars">0</b></div></div>
+  <div id="count"></div>
+  <div id="panel"><div id="boots"></div><div id="side"><div id="plan"></div><button id="go" class="mq-btn pink big" type="button"></button></div></div>
 </div>
-<div id="count"></div>
-<div id="say"><div class="eq" id="eq"></div><div class="msg" id="msg"></div><button id="next">Next mission</button></div>
-
-<div class="hud" id="panel">
-  <div id="ctrl">
-    <div class="grp"><span class="lab">Boots</span>
-      <button class="boot" data-b="2">2<small>jump</small></button>
-      <button class="boot" data-b="5">5<small>jump</small></button>
-      <button class="boot" data-b="10">10<small>jump</small></button>
-    </div>
-    <div class="grp"><span class="lab">Hops</span>
-      <button class="pm" id="minus">−</button><span id="hops">0</span><button class="pm" id="plus">+</button>
-    </div>
-    <button id="go" disabled>Hop!</button>
-    <button id="hint">Hint</button>
-  </div>
-</div>
-
-<div id="intro"><div class="card">
-  <h1>Moon Hopper</h1>
-  <p>Robo must land <b>exactly</b> on the flag.<br>Pick the jumping boots, then plan how many hops.<br>Get the plan right and Robo lands on the flag!</p>
-  <button id="start">Let's hop!</button>
-</div></div>
-<div id="end"><div class="card"><h1>Mission complete!</h1><p id="endtxt"></p><button id="again">Play again</button></div></div>
-<button id="skip">skip ›</button>
-<div id="credit">Robot: Quaternius (CC0) · Rocks: Poly Haven (CC0)</div>
-
 <script type="module">
+/* Moon Hopper. Робот прыгает по числовой дорожке на Луне. Ботинки прыгают на 1, 2, 5 или 10 делений.
+   Урок: нужно попасть ровно на флаг, выбрать ботинки и число прыжков (умножение, неизвестный множитель).
+   Другие темы: флаг спрятан, место посадки = ответ примера; собери прыжки так, чтобы сумма была равна ответу. */
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { C, HEX, tint, toon, flat, setup, restyle, blob, fontsReady, drawLabel, fitSize, canvasTex } from './assets/riso.js';
 
-// ---------- missions ----------
-const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[Math.floor(Math.random()*a.length)];
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function makeLevels(){
-  const L1=shuffle([[5,R(3,9)],[10,R(3,9)],[2,R(4,10)],[5,R(2,10)],[10,R(2,10)],[2,R(3,9)]]).map(([b,k])=>({t:b*k,boots:[b]}));
-  // level 2: all boots; mix targets that only one boot can reach
-  const L2=shuffle([5*pick([3,5,7,9]),2*pick([3,4,6,7,8,9]),10*R(2,9),5*pick([3,7,9,11]),2*pick([6,7,8,9,11]),R(2,6)*10]).map(t=>({t,boots:[2,5,10]}));
-  const L3=shuffle([5*R(11,12),10*R(11,12),2*R(11,12),5*pick([7,9,11]),10*R(6,12),2*pick([8,9,12])]).map(t=>({t,boots:[2,5,10]}));
-  return [{name:'Level 1 · One pair of boots',m:L1},{name:'Level 2 · Pick the best boots',m:L2},{name:'Level 3 · Big numbers',m:L3}];
+const T = MQ.t, G = MQ.Gen, R = G.R, $ = id => document.getElementById(id);
+document.title = T('Лунные прыжки', 'Moon Hopper');
+document.getElementById('c').setAttribute('aria-label', T('Лунная поверхность с дорожкой из чисел', 'Moon surface with a numbered track'));
+$('lblMis').textContent = T('Миссия', 'Mission'); $('lblStars').textContent = T('Звёзды', 'Stars'); $('go').innerHTML = T('Прыг!', 'Hop!') + MQ.icon('play');
+if (!MQ.webgl()) { MQ.noGL(); throw new Error('no webgl'); }
+
+// ---------- миссии ----------
+const MISSIONS = 8;
+function lessonMissions(level) {
+  const out = [];
+  for (let i = 0; i < MISSIONS; i++) {
+    if (level === 0) { const b = [2, 5, 10, 2, 5, 10, 5, 2][i], k = Math.min(9, 3 + Math.floor(i * 6 / MISSIONS) + R(0, 1)); out.push({ t: b * k, boots: [b], lesson: true }); }
+    else if (level === 1) { const b = G.pick([2, 5, 10]), k = b === 10 ? R(2, 9) : b === 5 ? G.pick([3, 5, 7, 9, 11]) : G.pick([3, 4, 6, 7, 8, 9, 11]); out.push({ t: b * k, boots: [2, 5, 10], lesson: true }); }
+    else { const b = G.pick([2, 5, 10]), k = R(11, 14); out.push({ t: b * k, boots: [2, 5, 10], lesson: true }); }
+  }
+  // сложность растёт за раунд: на уровнях 1–2 цели идут от меньшей к большей
+  return level === 0 ? out : out.sort((x, y) => x.t - y.t);
 }
-let LEVELS, li=0, mi=0, stars=0, boot=null, hops=0, busy=false, tries=0;
-
-// ---------- three ----------
-const cv=document.getElementById('c');
-const rnd=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-rnd.setPixelRatio(Math.min(devicePixelRatio,1.5));rnd.shadowMap.enabled=true;rnd.shadowMap.type=THREE.PCFSoftShadowMap;
-rnd.outputColorSpace=THREE.SRGBColorSpace;rnd.toneMapping=THREE.ACESFilmicToneMapping;rnd.toneMappingExposure=1.05;
-const sc=new THREE.Scene();sc.background=new THREE.Color(0x03050c);sc.fog=new THREE.Fog(0x03050c,26,70);
-const cam=new THREE.PerspectiveCamera(40,1,.1,400);
-sc.add(new THREE.HemisphereLight(0x9fb4ff,0x1a1a22,.55));
-const sun=new THREE.DirectionalLight(0xfff4e0,3.2);sun.position.set(-8,14,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
-Object.assign(sun.shadow.camera,{left:-14,right:14,top:10,bottom:-6,near:1,far:60});sc.add(sun);sc.add(sun.target);
-const rim=new THREE.DirectionalLight(0x6f8cff,1.2);rim.position.set(6,4,-10);sc.add(rim);
-
-// stars
-{const g=new THREE.BufferGeometry(),n=2500,p=new Float32Array(n*3);for(let i=0;i<n;i++){const v=new THREE.Vector3().randomDirection().multiplyScalar(150+Math.random()*80);v.y=Math.abs(v.y)*0.9+5;p.set([v.x,v.y,v.z],i*3)}
- g.setAttribute('position',new THREE.BufferAttribute(p,3));sc.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:.55,sizeAttenuation:true,fog:false})))}
-// earth
-const earth=new THREE.Mesh(new THREE.SphereGeometry(9,48,32),new THREE.MeshStandardMaterial({color:0x2f6fd6,emissive:0x0b2a66,emissiveIntensity:.6,roughness:.8,fog:false}));
-earth.position.set(40,34,-120);sc.add(earth);
-{const land=new THREE.Mesh(new THREE.SphereGeometry(9.05,48,32),new THREE.MeshStandardMaterial({color:0x4caf50,roughness:1,transparent:true,opacity:.0,fog:false}));earth.add(land);
- const cg=document.createElement('canvas');cg.width=512;cg.height=256;const x=cg.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,512,256);
- for(let i=0;i<26;i++){x.fillStyle=Math.random()<.6?'#3f9e4a':'#c9b37a';x.beginPath();x.ellipse(Math.random()*512,60+Math.random()*140,20+Math.random()*60,10+Math.random()*30,Math.random()*3,0,7);x.fill()}
- x.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<30;i++){x.beginPath();x.ellipse(Math.random()*512,Math.random()*256,15+Math.random()*40,4+Math.random()*8,0,0,7);x.fill()}
- const t=new THREE.CanvasTexture(cg);t.colorSpace=THREE.SRGBColorSpace;land.material.map=t;land.material.alphaMap=t;land.material.opacity=1;land.material.color.set(0xffffff);land.material.needsUpdate=true}
-
-// ground
-const tl=new THREE.TextureLoader();
-function tex(n,srgb){const t=tl.load('assets/'+n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(90,22);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
-const gmat=new THREE.MeshStandardMaterial({map:tex('moon_Diffuse.jpg',1),normalMap:tex('moon_nor_gl.jpg'),roughnessMap:tex('moon_Rough.jpg'),color:0xb9b9c4,roughness:1});
-gmat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum),.85);')};
-const gg=new THREE.PlaneGeometry(260,60,260,60);
-{const pos=gg.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i);let h=0;
-  if(Math.abs(y)>2.2)h=Math.sin(x*.21)*.25+Math.cos(y*.37+x*.08)*.3+Math.sin(x*.05+y*.11)*.6*(Math.abs(y)/30);
-  pos.setZ(i,h)}gg.computeVertexNormals()}
-const ground=new THREE.Mesh(gg,gmat);ground.rotation.x=-Math.PI/2;ground.position.x=100;ground.receiveShadow=true;sc.add(ground);
-// craters & boulders for depth
-{const rm=new THREE.MeshStandardMaterial({map:tex('moon_Diffuse.jpg',1),normalMap:tex('moon_nor_gl.jpg'),color:0x9d9da8,roughness:1,flatShading:true});
- rm.onBeforeCompile=gmat.onBeforeCompile;
- for(let i=0;i<90;i++){const r=.2+Math.random()*1.4;const geo=new THREE.IcosahedronGeometry(r,1);const p=geo.attributes.position;for(let j=0;j<p.count;j++){p.setXYZ(j,p.getX(j)*(1+Math.random()*.25),p.getY(j)*(.5+Math.random()*.3),p.getZ(j)*(1+Math.random()*.25))}geo.computeVertexNormals();
-  const m=new THREE.Mesh(geo,rm);const side=Math.random()<.5?-1:1;m.position.set(-12+Math.random()*170,0,side*(3.5+Math.random()*18));m.rotation.y=Math.random()*6;m.castShadow=m.receiveShadow=true;sc.add(m)}
- const cm=new THREE.MeshStandardMaterial({color:0x56565f,roughness:1});
- for(let i=0;i<26;i++){const r=1+Math.random()*3;const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.25+r*.08,8,40),cm);ring.rotation.x=-Math.PI/2;ring.scale.z=.35;ring.position.set(-10+Math.random()*170,.02,(Math.random()<.5?-1:1)*(5+Math.random()*20));ring.receiveShadow=true;sc.add(ring)}}
-
-// track
-const STEP=1.15; let stones=[], labels=[], trackGroup=new THREE.Group(); sc.add(trackGroup);
-const stoneMat=new THREE.MeshStandardMaterial({color:0x8d93a6,roughness:.85,metalness:.15});
-const stoneHit=new THREE.MeshStandardMaterial({color:0x4fd1ff,emissive:0x1aa0ff,emissiveIntensity:.8,roughness:.4});
-const stoneHint=new THREE.MeshStandardMaterial({color:0xffd23f,emissive:0x8a6a00,emissiveIntensity:.6,roughness:.5});
-function label(text,col='#e8eeff',size=64){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.font='800 '+size*0.8+'px "Baloo 2",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle=col;x.shadowColor='#000';x.shadowBlur=8;x.fillText(text,64,34);
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false}));s.scale.set(1.3,.65,1);return s}
-function buildTrack(max,target){
-  trackGroup.clear();stones=[];labels=[];
-  const g=new THREE.CylinderGeometry(.42,.48,.16,20);
-  for(let n=0;n<=max;n++){const m=new THREE.Mesh(g,stoneMat);m.position.set(n*STEP,.08,0);m.receiveShadow=true;m.castShadow=true;trackGroup.add(m);stones.push(m);
-    const showLab = max<=40 ? true : (n%5===0);
-    if(showLab){const l=label(String(n),n===0?'#9fb2e0':'#e8eeff');l.position.set(n*STEP,.55,.9);l.scale.multiplyScalar(n%10===0?1:.8);trackGroup.add(l);labels[n]=l}}
-  // base pad at 0
-  const pad=new THREE.Mesh(new THREE.CylinderGeometry(.75,.85,.12,32),new THREE.MeshStandardMaterial({color:0x3a4466,metalness:.5,roughness:.4}));pad.position.set(0,.04,0);trackGroup.add(pad);
-  // flag
-  const f=new THREE.Group();const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,2.4,8),new THREE.MeshStandardMaterial({color:0xdddddd,metalness:.8,roughness:.3}));pole.position.y=1.2;
-  const cl=document.createElement('canvas');cl.width=256;cl.height=160;const x=cl.getContext('2d');x.fillStyle='#ff4f6b';x.fillRect(0,0,256,160);x.fillStyle='#fff';x.font='800 110px "Baloo 2",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(target),128,86);
-  const ft=new THREE.CanvasTexture(cl);ft.colorSpace=THREE.SRGBColorSpace;
-  const cloth=new THREE.Mesh(new THREE.PlaneGeometry(1.25,.78,12,4),new THREE.MeshStandardMaterial({map:ft,side:THREE.DoubleSide,roughness:.9}));cloth.position.set(.66,2.0,0);
-  f.add(pole,cloth);f.position.set(target*STEP,.16,-.55);f.traverse(o=>o.castShadow=true);trackGroup.add(f);flag={g:f,cloth};
-  // rocket at the target for reward
+function genMission(topic, level) {
+  for (let l = level; l >= 0; l--) for (let i = 0; i < 6; i++) {
+    const p = MQ.make(topic, l, { int: true, min: 2, max: 120 });
+    if (p.level === l && (topic === 'mix' || p.topic === topic) && p.a >= 2 && p.a <= 120) return { t: p.a, boots: [1, 2, 5, 10], prob: p };
+  }
+  return { t: 12, boots: [1, 2, 5, 10], prob: MQ.make('add', 0) };
 }
-let flag=null;
-
-// robot
-let robot=null,mixer=null,acts={},cur=null;
-const loader=new GLTFLoader();
-loader.load('assets/robot.glb',g=>{robot=g.scene;robot.scale.setScalar(.32);robot.traverse(o=>{if(o.isMesh){o.castShadow=true}});robot.rotation.y=Math.PI/2;sc.add(robot);
-  mixer=new THREE.AnimationMixer(robot);for(const c of g.animations){acts[c.name.split('|').pop().replace('Robot_','')]=mixer.clipAction(c)}play('Idle');resetRobot()});
-function play(n,once){const a=acts[n];if(!a)return;if(cur&&cur!==a)cur.fadeOut(.2);a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,Infinity);a.clampWhenFinished=!!once;a.fadeIn(.2).play();cur=a}
-function resetRobot(){if(robot){robot.position.set(0,.16,0);robot.rotation.y=Math.PI/2}camX=0}
-
-let camX=0;
-function resize(){const w=innerWidth,h=innerHeight;rnd.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
-addEventListener('resize',resize);resize();
-const clock=new THREE.Clock();let tw=[];
-function tween(dur,fn,done){tw.push({t:0,dur,fn,done})}
-rnd.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);
-  tw=tw.filter(o=>{o.t+=dt;const k=Math.min(o.t/o.dur,1);o.fn(k);if(k>=1){o.done&&o.done();return false}return true});
-  const rx=robot?robot.position.x:0;camX+=(rx+3.2-camX)*Math.min(1,dt*3);
-  const portrait=innerHeight>innerWidth;const d=portrait?13:9.5;
-  cam.position.set(camX-1.5,portrait?5.2:4.2,d);cam.lookAt(camX,1.0,0);
-  sun.position.set(camX-8,14,10);sun.target.position.set(camX,0,0);
-  if(flag){const t=clock.elapsedTime;const p=flag.cloth.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i);p.setZ(i,Math.sin(x*5-t*4)*.06*(x+.62))}p.needsUpdate=true}
-  earth.rotation.y+=dt*.02;
-  rnd.render(sc,cam)});
-
-// ---------- UI ----------
-const $=id=>document.getElementById(id);
-const bootBtns=[...document.querySelectorAll('.boot')];
-function setBoot(b){boot=b;bootBtns.forEach(x=>x.classList.toggle('on',+x.dataset.b===b));upd()}
-function upd(){$('hops').textContent=hops;$('go').disabled=busy||!boot||hops<1;bootBtns.forEach(x=>x.disabled=busy||!M().boots.includes(+x.dataset.b));$('minus').disabled=$('plus').disabled=busy;$('hint').disabled=busy}
-const M=()=>LEVELS[li].m[mi];
-function say(eq,msg,showNext){$('eq').textContent=eq||'';$('msg').innerHTML=msg||'';$('eq').classList.toggle('show',!!eq);$('msg').classList.toggle('show',!!msg);$('next').style.display=showNext?'inline-block':'none'}
-function startMission(){const m=M();busy=false;tries=0;hops=0;clearHints();
-  const max=Math.max(...m.boots.map(b=>b*Math.ceil(m.t/b)+b),m.t+12, LEVELS[li].name.includes('3')?125:m.t+12);
-  buildTrack(Math.min(max,130),m.t);resetRobot();play('Idle');
-  $('mission').innerHTML='Land on <b>'+m.t+'</b>';$('lvl').textContent=LEVELS[li].name+' · mission '+(mi+1)+' of '+LEVELS[li].m.length;
-  setBoot(m.boots.length===1?m.boots[0]:null);$('count').textContent='';
-  say('',m.boots.length===1?'Your boots jump <b>'+m.boots[0]+'</b>. How many hops to reach '+m.t+'?':'Pick the boots that can land on '+m.t+'. Fewer hops = more stars!');upd()}
-function clearHints(){stones.forEach(s=>s.material=stoneMat)}
-$('minus').onclick=()=>{if(hops>0)hops--;upd()};$('plus').onclick=()=>{if(hops<15)hops++;upd()};
-bootBtns.forEach(b=>b.onclick=()=>{setBoot(+b.dataset.b);clearHints()});
-$('hint').onclick=()=>{const b=boot||M().boots[0];clearHints();for(let n=b;n<stones.length;n+=b)stones[n].material=stoneHint;say('','Robo with '+b+'-boots lands on the yellow stones: '+[1,2,3].map(k=>b*k).join(', ')+', …<br>Is '+M().t+' one of them?')};
-$('go').onclick=()=>hop();
-$('next').onclick=()=>{mi++;if(mi>=LEVELS[li].m.length){mi=0;li++}if(li>=LEVELS.length){finish();return}startMission()};
-$('skip').onclick=()=>{busy=false;$('next').onclick()};
-$('start').onclick=()=>{$('intro').style.display='none';LEVELS=makeLevels();li=0;mi=0;stars=0;$('stars').textContent='★ 0';startMission()};
-$('again').onclick=()=>{$('end').style.display='none';$('start').onclick()};
-function finish(){$('end').style.display='flex';$('endtxt').innerHTML='Robo collected <b>'+stars+' ★</b><br>You know your 2, 5 and 10 times tables!';play('Dance')}
-
-function hop(){if(busy||!robot)return;busy=true;upd();clearHints();say('','');
-  const b=boot,k=hops,m=M();let i=0;const seq=[];resetRobot();
-  const one=()=>{if(i>=k){land();return}i++;const from=(i-1)*b*STEP,to=i*b*STEP;play('Jump',true);
-    const dur=.36+b*.03;tween(dur,t=>{robot.position.x=from+(to-from)*t;robot.position.y=.16+Math.sin(Math.PI*t)*(.9+b*.12)},()=>{
-      const pos=i*b;seq.push(pos);if(stones[pos])stones[pos].material=stoneHit;$('count').textContent=seq.join(', ');
-      setTimeout(one,90)})};
-  one();
-  function land(){const pos=k*b;play('Idle');
-    setTimeout(()=>{
-      if(pos===m.t){const best=Math.min(...m.boots.filter(x=>m.t%x===0).map(x=>m.t/x));const s=(k===best&&tries===0)?3:(tries===0?2:1);stars+=s;MQ.good();$('stars').textContent='★ '+stars;
-        play('Yes',true);setTimeout(()=>play('Dance'),900);
-        say(b+' × '+k+' = '+m.t,'★'.repeat(s)+'  '+(k===best?'Perfect landing!':'You landed! But other boots need fewer hops.'),true)}
-      else{tries++;MQ.bad();play('No',true);setTimeout(()=>play('Idle'),1400);
-        let msg;if(m.t%b!==0)msg=b+'-boots land on '+[1,2,3].map(x=>b*x).join(', ')+'… — '+m.t+' is not one of them. Try other boots!';
-        else if(pos<m.t)msg='Robo stopped on '+pos+'. Not far enough — '+(m.t-pos)+' more to go.';
-        else msg='Too far! Robo flew past '+m.t+' to '+pos+'.';
-        say(b+' × '+k+' = '+pos,msg,false);
-        setTimeout(()=>{busy=false;resetRobot();upd()},1600)}
-    },250)}
+function minHops(t, boots) { const d = [0]; for (let v = 1; v <= t; v++) { d[v] = 1e9; boots.forEach(b => { if (b <= v && d[v - b] + 1 < d[v]) d[v] = d[v - b] + 1; }); } return d[t]; }
+function bestPlan(m) {
+  const plan = {}; m.boots.forEach(b => plan[b] = 0);
+  if (m.lesson) { const b = m.boots.filter(x => m.t % x === 0).sort((a, c) => c - a)[0]; plan[b] = m.t / b; return plan; }
+  let left = m.t; m.boots.slice().sort((a, c) => c - a).forEach(b => { plan[b] = Math.floor(left / b); left -= plan[b] * b; }); return plan;
 }
+
+// ---------- сцена ----------
+const cv = $('c');
+const S = setup(cv, { fogNear: 26, fogFar: 70 }), renderer = S.renderer, scene = S.scene;
+S.sun.position.set(-6, 10, 8);
+const cam = new THREE.PerspectiveCamera(40, 1, .1, 300);
+const STEP = 1.0;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 80), toon(C.paper2, { noOutline: true })); ground.rotation.x = -Math.PI / 2; ground.position.set(120, 0, -20); scene.add(ground);
+// кратеры: растровые пятна и кольца
+{
+  for (let i = 0; i < 46; i++) { const r = .8 + Math.random() * 2.6, x = -20 + Math.random() * 170, z = (Math.random() < .5 ? -1 : 1) * (3 + Math.random() * 14);
+    const b = blob(r); b.position.set(x, .01, z); b.scale.set(1.4, .6, 1); b.material.opacity = .45; scene.add(b);
+  } }
+// горы на горизонте, Земля, звёзды (плоская печать)
+const sky = new THREE.Group();
+{ const hillM = flat(tint(C.blue, .22));
+  for (let i = 0; i < 22; i++) { const w = 8 + Math.random() * 14, h = 3 + Math.random() * 6, g = new THREE.Mesh(new THREE.ConeGeometry(w / 2, h, 4), hillM); g.position.set(-30 + i * 10, h / 2 - .5, -34 - Math.random() * 6); g.rotation.y = Math.random(); scene.add(g); }
+  const earthTex = canvasTex(256, 256, (g, w) => { g.fillStyle = HEX.blue; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.fill();
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = HEX.yellow; [[90, 100, 40, 28], [160, 150, 36, 40], [120, 190, 22, 14], [70, 160, 18, 22]].forEach(e => { g.beginPath(); g.ellipse(e[0], e[1], e[2], e[3], .5, 0, 7); g.fill(); });
+    g.globalCompositeOperation = 'source-over'; g.lineWidth = 8; g.strokeStyle = HEX.ink; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.stroke(); });
+  const earth = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), flat(0xffffff, { map: earthTex, transparent: true })); earth.position.set(27, 7.5, -60); sky.add(earth);
+  const starM = flat(C.ink), sg = new THREE.PlaneGeometry(.12, .7), stars = new THREE.Group();
+  for (let i = 0; i < 40; i++) { const s = new THREE.Group(); const a = new THREE.Mesh(sg, starM), b2 = new THREE.Mesh(sg, starM); b2.rotation.z = Math.PI / 2; s.add(a, b2); s.position.set(-40 + Math.random() * 90, 6 + Math.random() * 7, -50); s.scale.setScalar(.6 + Math.random()); stars.add(s); }
+  sky.add(stars); scene.add(sky); sky.traverse(o => { if (o.material) o.material.fog = false; }); }
+
+// дорожка
+const trackG = new THREE.Group(); scene.add(trackG);
+const stoneGeo = new THREE.CylinderGeometry(.4, .46, .16, 18);
+let stones = null, labels = [], flag = null, maxN = 0;
+const labCache = {};
+function labelSprite(n, big) {
+  const key = n + (big ? 'b' : '');
+  if (!labCache[key]) labCache[key] = canvasTex(128, 96, (g, w, h) => { const fs = fitSize(g, String(n), big ? 60 : 46, 110); drawLabel(g, String(n), w / 2 + 3, h / 2 + 2, fs, HEX.pink); drawLabel(g, String(n), w / 2, h / 2, fs, HEX.ink); });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: labCache[key], depthWrite: false, fog: false })); s.scale.set(big ? 1.3 : 1.0, big ? .98 : .75, 1); return s;
+}
+const COL_STONE = new THREE.Color(C.paper), COL_HIT = new THREE.Color(C.yellow), COL_BAD = new THREE.Color(C.red);
+function buildTrack(m) {
+  if (stones) { stones.material.dispose(); stones.dispose(); }
+  if (flag) flag.userData.cloth.material.map.dispose();
+  trackG.clear(); labels = [];
+  maxN = Math.max(30, m.t + 14);
+  stones = new THREE.InstancedMesh(stoneGeo, toon(0xffffff), maxN + 1); const M = new THREE.Matrix4();
+  for (let n = 0; n <= maxN; n++) { M.makeTranslation(n * STEP, .08, 0); stones.setMatrixAt(n, M); stones.setColorAt(n, n === 0 ? new THREE.Color(C.blue) : COL_STONE); }
+  stones.instanceMatrix.needsUpdate = true; stones.instanceColor.needsUpdate = true; trackG.add(stones);
+  const every = maxN <= 40 ? 1 : 5;
+  for (let n = 0; n <= maxN; n++) if (n % every === 0 || n === m.t && m.lesson) { const l = labelSprite(n, n % 10 === 0); l.position.set(n * STEP, .32, 1.05); trackG.add(l); labels[n] = l; }
+  // флаг
+  flag = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.4, 8), toon(C.ink)); pole.position.y = 1.2; flag.add(pole);
+  const ft = canvasTex(256, 160, (g, w, h) => { g.fillStyle = HEX.pink; g.fillRect(0, 0, w, h); g.lineWidth = 10; g.strokeStyle = HEX.ink; g.strokeRect(5, 5, w - 10, h - 10); if (m.lesson) { drawLabel(g, String(m.t), w / 2 + 5, h / 2 + 4, 96, HEX.yellow); drawLabel(g, String(m.t), w / 2, h / 2, 96, HEX.ink); } });
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.3, .82, 10, 3), flat(0xffffff, { map: ft, side: THREE.DoubleSide })); cloth.position.set(.67, 1.95, 0); flag.add(cloth);
+  flag.userData.cloth = cloth; flag.position.set(m.t * STEP, .16, -.38); flag.scale.setScalar(m.lesson ? 1 : .001); trackG.add(flag);
+}
+function paint(n, col) { if (stones && n >= 0 && n <= maxN) { stones.setColorAt(n, col); stones.instanceColor.needsUpdate = true; } }
+
+// робот
+let robot = null, mixer = null, acts = {}, cur = null, loaded = false;
+function play(n, once) { const a = acts[n]; if (!a) return; if (cur && cur !== a) cur.fadeOut(.15); a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = !!once; a.fadeIn(.15).play(); cur = a; }
+const mgr = new THREE.LoadingManager(); mgr.onProgress = (u, a, b) => { if (!loaded) MQ.loading(a / b * .9); }; MQ.loading(.05);
+const rBlob = blob(.6); scene.add(rBlob);
+new GLTFLoader(mgr).load('assets/robot.glb', g => {
+  robot = g.scene; restyle(robot, n => n === 'Main' ? C.yellow : n === 'Black' ? C.ink : tint(C.blue, .7));
+  const box = new THREE.Box3().setFromObject(robot); robot.scale.setScalar(1.5 / (box.max.y - box.min.y)); robot.rotation.y = Math.PI / 2; scene.add(robot);
+  mixer = new THREE.AnimationMixer(robot); g.animations.forEach(c => { acts[c.name.split('|').pop().replace('Robot_', '')] = mixer.clipAction(c); }); play('Idle');
+  loaded = true; MQ.loading(false);
+}, undefined, () => { loaded = true; MQ.loading(false); });
+let rx = 0, ry = 0;
+
+// ---------- состояние ----------
+let topic = 'hops', level = 0, list = [], mi = 0, m = null, plan = {}, sel = 0, state = 'idle', tries = 0, stars = 0, correct = 0, over = true, seq = [];
+function bootSvg(c) { return '<svg viewBox="0 0 26 22"><path d="M5 2h8v9l9 3v5H3z" fill="' + c + '" stroke="#1F1D24" stroke-width="2.2" stroke-linejoin="round"/></svg>'; }
+const BOOT_COL = { 1: HEX.paper2, 2: HEX.yellow, 5: HEX.pink, 10: HEX.blue };
+function drawBoots() {
+  $('boots').innerHTML = m.boots.map((b, i) => '<div class="boot' + (i === sel ? ' sel' : '') + '" data-i="' + i + '"><div class="t">' + bootSvg(BOOT_COL[b]) + '<b>' + b + '</b>' + T('за прыжок', 'per hop') + '</div><div class="cnt"><button type="button" data-d="-1" aria-label="−">−</button><span>' + plan[b] + '</span><button type="button" data-d="1" aria-label="+">+</button></div></div>').join('');
+  const parts = m.boots.slice().reverse().filter(b => plan[b] > 0).map(b => b + ' × ' + plan[b]);
+  $('plan').textContent = parts.length ? parts.join(' + ') : T('Сколько прыжков?', 'How many hops?');
+  $('go').disabled = !parts.length || state !== 'plan';
+}
+function change(i, d) {
+  if (state !== 'plan') return; const b = m.boots[i]; sel = i;
+  if (m.lesson && d > 0) m.boots.forEach(x => { if (x !== b) plan[x] = 0; });
+  plan[b] = Math.max(0, Math.min(40, plan[b] + d)); MQ.sfx('tick'); drawBoots();
+}
+$('boots').addEventListener('click', e => { const card = e.target.closest('.boot'); if (!card) return; const i = +card.dataset.i, btn = e.target.closest('button'); if (btn) change(i, +btn.dataset.d); else { sel = i; drawBoots(); } });
+function setSign(top, main) { const s = $('sign'); s.classList.add('swap'); setTimeout(() => { s.innerHTML = '<small>' + top + '</small>' + MQ.fmt(main); s.classList.remove('swap'); }, 120); }
+function startMission() {
+  m = list[mi]; tries = 0; seq = []; plan = {}; m.boots.forEach(b => plan[b] = 0); sel = m.boots.length - 1; state = 'plan';
+  buildTrack(m); rx = 0; ry = 0; $('count').innerHTML = ''; $('panel').classList.remove('off'); play('Idle');
+  $('mis').textContent = (mi + 1) + '/' + MISSIONS;
+  if (m.lesson) setSign(m.boots.length === 1 ? T('Ботинки прыгают на ' + m.boots[0] + '. Сколько прыжков?', 'These boots hop ' + m.boots[0] + ' at a time. How many hops?') : T('Выбери ботинки, меньше прыжков = больше звёзд', 'Pick the boots, fewer hops = more stars'), T('Приземлись на ', 'Land on ') + m.t);
+  else setSign(T('Флаг спрятан на ответе. Собери прыжки', 'The flag hides at the answer. Plan your hops'), T('Приземлись на ', 'Land on ') + (m.prob.q.indexOf('=') >= 0 ? 'x:  ' : '') + m.prob.q);
+  drawBoots();
+}
+function startRound(t, l) {
+  topic = t; level = l; over = false; mi = 0; stars = 0; correct = 0; $('stars').textContent = 0;
+  list = t === 'hops' ? lessonMissions(l) : Array.from({ length: MISSIONS }, () => genMission(t, l)).sort((x, y) => x.t - y.t);
+  startMission();
+}
+// прыжки
+let hopQ = [], hop = null;
+function go() {
+  if (state !== 'plan' || over || MQ.paused) return;
+  hopQ = []; m.boots.slice().sort((a, c) => c - a).forEach(b => { for (let k = 0; k < plan[b]; k++) hopQ.push(b); });
+  if (!hopQ.length) return;
+  state = 'hop'; $('panel').classList.add('off'); rx = 0; seq = []; $('count').innerHTML = ''; for (let n = 1; n <= maxN; n++) paint(n, COL_STONE);
+  nextHop();
+}
+function nextHop() {
+  if (!hopQ.length) { land(); return; }
+  const b = hopQ.shift(); hop = { from: rx, to: rx + b, b, t: 0, dur: .34 + Math.min(b, 10) * .025 }; play('Jump', true); MQ.sfx('whoosh');
+}
+function screenOfX(n, y) { const v = new THREE.Vector3(n * STEP, y, 0).project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
+function hopDone() {
+  rx = hop.to; seq.push(rx); paint(rx, COL_HIT); hop = null; MQ.sfx('pop');
+  const c = $('count'); c.querySelectorAll('i').forEach(i => i.classList.remove('last')); const i = document.createElement('i'); i.className = 'last'; i.textContent = rx; c.appendChild(i); while (c.children.length > 14) c.firstChild.remove();
+  setTimeout(nextHop, 70);
+}
+function land() {
+  state = 'landed'; const sp = screenOfX(rx, 2.2), hops = seq.length;
+  if (rx === m.t) {
+    const lessonBest = m.lesson ? m.t / Math.max(...m.boots.filter(b => m.t % b === 0)) : minHops(m.t, m.boots);
+    const st = tries === 0 ? (hops <= lessonBest ? 3 : 2) : 1; stars += st; $('stars').textContent = stars;
+    if (tries === 0) correct++;
+    MQ.good(sp.x, sp.y, { points: 10 * st }); MQ.hitstop(60); play('Yes', true);
+    flag.userData.pop = 1; flag.visible = true;
+    MQ.callout(st === 3 ? T('Идеальная посадка!', 'Perfect landing!') : hops > lessonBest ? T('Есть! Можно и меньше прыжков', 'Landed! Fewer hops would do') : T('Есть!', 'Landed!'));
+    setTimeout(() => { mi++; if (mi >= MISSIONS) finish(); else startMission(); }, 1700);
+  } else {
+    tries++; paint(rx, COL_BAD); const c = $('count'); if (c.lastChild) c.lastChild.className = 'bad';
+    let ex;
+    if (m.lesson) { const b = m.boots.find(x => plan[x] > 0); ex = m.t % b ? T('Шаги по ' + b + ': ', 'Counting in ' + b + 's: ') + [1, 2, 3, 4].map(k => b * k).join(', ') + T('… на ' + m.t + ' не попасть, возьми другие ботинки', '… never lands on ' + m.t + ', so try other boots') : rx < m.t ? T('Не хватает ' + (m.t - rx) + ', это ещё ' + (m.t - rx) / b + ' по ' + b, 'You are ' + (m.t - rx) + ' short: that is ' + (m.t - rx) / b + ' more hops of ' + b) : T('Перелёт на ' + (rx - m.t), 'You went ' + (rx - m.t) + ' too far') + ': ' + m.t + ' ÷ ' + b + ' = ' + m.t / b + T(' прыжков', ' hops'); }
+    else ex = m.prob.explain + (rx < m.t ? T(' · не хватило ' + (m.t - rx), ' · you were ' + (m.t - rx) + ' short') : T(' · перелёт на ' + (rx - m.t), ' · you went ' + (rx - m.t) + ' too far'));
+    MQ.bad(sp.x, sp.y, { answer: m.lesson ? m.t / (m.boots.filter(b => m.t % b === 0).slice(-1)[0]) + ' × ' + m.boots.filter(b => m.t % b === 0).slice(-1)[0] : m.prob.ans, explain: ex, ms: 3200 });
+    play('No', true);
+    setTimeout(() => { state = 'plan'; rx = 0; $('panel').classList.remove('off'); play('Idle'); drawBoots(); }, 1700);
+  }
+}
+function finish() { over = true; state = 'idle'; play('Dance'); setTimeout(() => MQ.result({ correct, total: MISSIONS, score: stars * 10, title: T('Все флаги на месте', 'All flags planted') }), 900); }
+
+// ввод
+addEventListener('keydown', e => {
+  if (over || MQ.paused || state !== 'plan') return;
+  if (/^[1-4]$/.test(e.key) && +e.key <= m.boots.length) { sel = +e.key - 1; drawBoots(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' || e.key === '+' || e.key === '=' || e.key === 'ArrowRight') { change(sel, 1); e.preventDefault(); }
+  else if (e.key === 'ArrowDown' || e.key === '-' || e.key === 'ArrowLeft') { change(sel, -1); e.preventDefault(); }
+  else if (e.key === 'Enter' || e.key === ' ') { go(); e.preventDefault(); }
+});
+$('go').addEventListener('click', go);
+MQ.autoplay = function () { if (over || state !== 'plan') return; plan = bestPlan(m); drawBoots(); go(); };
+
+// ---------- кадр ----------
+function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); S.refreshDots(); }
+addEventListener('resize', resize); resize();
+MQ.perf(renderer, () => S.refreshDots());
+let last = performance.now(), time = 0, camX = 0; const lookV = new THREE.Vector3();
+function frame(t) {
+  const dt = Math.min(.1, (t - last) / 1000); last = t; time += dt;
+  if (mixer) mixer.update(dt);
+  if (hop) { hop.t += dt / hop.dur; const k = Math.min(1, hop.t); rx = hop.from + (hop.to - hop.from) * k; ry = Math.sin(Math.PI * k) * (.7 + Math.min(hop.b, 10) * .13); if (k >= 1) { rx = hop.to; ry = 0; hopDone(); } }
+  if (robot) { robot.position.set(rx * STEP, .16 + ry, 0); }
+  rBlob.position.set(rx * STEP, .02, 0); rBlob.scale.setScalar(1 - Math.min(.6, ry * .25));
+  if (flag) { const cl = flag.userData.cloth.geometry.attributes.position; for (let i = 0; i < cl.count; i++) { const x = cl.getX(i); cl.setZ(i, Math.sin(x * 5 - time * 4) * .06 * (x + .65)); } cl.needsUpdate = true;
+    if (flag.userData.pop) { flag.userData.pop = Math.max(0, flag.userData.pop - dt * 3); flag.scale.setScalar(1 + Math.sin(flag.userData.pop * Math.PI) * .4); } }
+  const want = rx * STEP + 3.2; camX += (want - camX) * Math.min(1, dt * 3);
+  cam.position.set(camX - .3, 3.1, 10); lookV.set(camX, .9, 0); cam.lookAt(lookV); sky.position.x = camX * .9;
+  S.effect.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+fontsReady().then(() => {
+  MQ.menu({
+    title: { ru: 'Лунные прыжки', en: 'Moon Hopper' },
+    intro: { ru: 'Робот прыгает по Луне. Выбери ботинки и число прыжков так, чтобы приземлиться ровно на флаг. Меньше прыжков, больше звёзд.', en: 'Robo hops across the Moon. Pick the boots and the number of hops to land exactly on the flag. Fewer hops, more stars.' },
+    original: { id: 'hops', ru: 'Прыжки по 2, 5, 10', en: 'Hops of 2, 5, 10', hint: { ru: '5 × ? = 35', en: '5 × ? = 35' } },
+    play: { ru: 'Прыгать', en: 'Hop' },
+    onStart: startRound
+  });
+});
 </script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="moon"><\/script>')</script>
 </body>
 </html>

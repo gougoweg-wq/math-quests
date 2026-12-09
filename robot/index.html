@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Робот-строитель</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;display:block}
+#plan{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:74px;width:clamp(230px,24vw,330px);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--blue);padding:12px 16px 14px;transform:rotate(-1.2deg);pointer-events:none;transition:transform .25s var(--ease-pop)}
+#plan.swap{transform:rotate(1.5deg) scale(.9)}
+#plan h2{margin:0 0 4px;font:800 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#q{font:400 clamp(26px,3.6vh,40px)/1.1 var(--display);text-shadow:var(--misreg);overflow-wrap:anywhere}
+#q.long{font-size:clamp(19px,2.6vh,26px);line-height:1.2}
+#rows{margin-top:10px;display:flex;flex-direction:column;gap:5px}
+#rows:empty{display:none}
+#rows .r{display:flex;gap:4px;align-items:center}
+#rows .r i{width:var(--d,16px);height:var(--d,16px);border-radius:50%;background:var(--pink);border:2px solid var(--ink);box-shadow:2px 1px 0 var(--yellow)}
+#rows .r b{margin-left:6px;font:400 13px/1 var(--display);color:var(--blue)}
+#floors{margin-top:12px;display:flex;gap:3px;flex-wrap:wrap}
+#floors i{width:16px;height:10px;border:2px solid var(--ink);border-radius:2px;background:var(--paper)}
+#floors i.on{background:var(--yellow)}#floors i.miss{background:var(--bad)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .4s;font:600 15px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;max-width:calc(100vw - 28px)}
+#tip.hide{opacity:0}
+@media (max-height:560px){#plan{top:64px;padding:8px 12px 10px}#rows .r i{--d:12px}}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="robot"></script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="plan" aria-live="polite"><h2 id="lblPlan"></h2><div id="q"></div><div id="rows"></div><div id="floors"></div></div>
+  <div id="hud"><div class="box"><span id="lblFloor"></span><b id="floor">0</b></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="tip"></div>
+</div>
+<script type="module">
+/* Робот-строитель. На кране висят 4 блока с ответами. Выбери блок с верным ответом: кран несёт его к башне и раскачивает.
+   Отпусти блок над башней: верный встаёт этажом (точно по центру = бонус), неверный качается и падает. 10 этажей = раунд. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { C, HEX, tint, toon, flat, setup, restyle, blob, fontsReady, drawLabel, fitSize, canvasTex } from './assets/riso.js';
+
+const T = MQ.t, G = MQ.Gen, $ = id => document.getElementById(id);
+document.title = T('Робот-строитель', 'Robot Builder');
+document.getElementById('c').setAttribute('aria-label', T('Стройплощадка: робот строит башню из блоков', 'Building site: a robot builds a tower of blocks'));
+$('lblPlan').textContent = T('Чертёж этажа', 'Floor plan');
+$('lblFloor').textContent = T('Этаж', 'Floor');
+$('lblScore').textContent = T('Очки', 'Score');
+$('tip').textContent = T('Нажми на блок с ответом, потом ещё раз, чтобы отпустить его над башней. Клавиши: 1–4, пробел', 'Click the block with the answer, then click again to drop it on the tower. Keys: 1–4, Space');
+
+if (!MQ.webgl()) { MQ.noGL(); throw new Error('no webgl'); }
+
+// ---------- урок: умножение как ряды ----------
+function plural(n, one, few, many) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
+function rowsQ(r, c) { return T(r + ' ' + plural(r, 'ряд', 'ряда', 'рядов') + ' по ' + c, r + ' rows of ' + c); }
+function lessonProb(level) {
+  const R = G.R; let r, c, q, ex, rows = 0, cols = 0;
+  const kind = level === 0 ? 0 : level === 1 ? G.pick([0, 0, 1]) : G.pick([0, 2, 2]);
+  if (kind === 0) { // ряды
+    r = level === 0 ? R(2, 4) : level === 1 ? R(2, 5) : R(3, 6); c = level === 0 ? R(2, 5) : level === 1 ? R(3, 7) : R(4, 8);
+    q = rowsQ(r, c); rows = r; cols = c;
+  } else if (kind === 1) { // таблица на 2, 5, 10, 3
+    r = G.pick([2, 3, 5, 10]); c = R(2, 9); q = r + ' × ' + c; if (r <= 5 && c <= 8) { rows = r; cols = c; }
+  } else { // задачи: полные предложения на обоих языках
+    r = R(3, 8);
+    const w = G.pick([
+      [4, n => 'У ' + n + ' ' + plural(n, 'котика', 'котиков', 'котиков') + ' по 4 лапы. Сколько всего лап?', n => 'There are ' + n + ' cats. Each cat has 4 legs. How many legs altogether?'],
+      [4, n => 'У ' + n + ' ' + plural(n, 'машинки', 'машинок', 'машинок') + ' по 4 колеса. Сколько всего колёс?', n => 'There are ' + n + ' toy cars. Each car has 4 wheels. How many wheels altogether?'],
+      [5, n => 'В ' + n + ' ' + plural(n, 'пачке', 'пачках', 'пачках') + ' по 5 карандашей. Сколько всего карандашей?', n => 'There are ' + n + ' packs with 5 pencils in each. How many pencils altogether?'],
+      [6, n => 'В ' + n + ' ' + plural(n, 'коробке', 'коробках', 'коробках') + ' по 6 яиц. Сколько всего яиц?', n => 'There are ' + n + ' egg boxes with 6 eggs in each. How many eggs altogether?'],
+      [2, n => n + ' ' + plural(n, 'ребёнок', 'ребёнка', 'детей') + ', у каждого по 2 варежки. Сколько всего варежек?', n => n + ' children each have 2 gloves. How many gloves altogether?'],
+      [3, n => 'У ' + n + ' ' + plural(n, 'трёхколёсного велосипеда', 'трёхколёсных велосипедов', 'трёхколёсных велосипедов') + ' по 3 колеса. Сколько всего колёс?', n => 'There are ' + n + ' tricycles. Each one has 3 wheels. How many wheels altogether?']]);
+    c = w[0]; q = T(w[1](r), w[2](r));
+  }
+  const a = r * c;
+  ex = kind === 1 ? T('Считай по ', 'Count in ') + r + T(': ', 's: ') + Array.from({ length: c }, (_, i) => r * (i + 1)).join(', ') : (r <= 6 ? r + ' × ' + c + ': ' + Array(r).fill(c).join(' + ') : c <= 6 ? r + ' × ' + c + ' = ' + c + ' × ' + r + ': ' + Array(c).fill(r).join(' + ') : r + ' × ' + c) + ' = ' + a;
+  const miss = [a + c, a - c, a + r, a - r, r + c, a + 1, a - 1, a + 2].filter((v, i, s) => v > 0 && v !== a && s.indexOf(v) === i);
+  const choices = G.shuffle([a].concat(G.shuffle(miss).slice(0, 3))).map(String);
+  return { q, a, ans: String(a), choices, explain: ex, rows, cols, lesson: true };
+}
+
+// ---------- сцена ----------
+const cv = $('c');
+const S = setup(cv, { fogNear: 24, fogFar: 60 }), renderer = S.renderer, scene = S.scene;
+const cam = new THREE.PerspectiveCamera(38, 1, .1, 200);
+const BW = 1.5, BH = .8, BD = 1.3, BASE_H = .5, FLOORS = 10;
+const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), toon(C.paper2, { noOutline: true })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const slab = new THREE.Mesh(new RoundedBoxGeometry(2.6, BASE_H, 2.2, 2, .06), toon(tint(C.blue, .55))); slab.position.y = BASE_H / 2; scene.add(slab);
+const sb = blob(2.2); sb.position.y = .01; scene.add(sb);
+// дальний город и солнце: плоские печатные формы
+{ const cityM = flat(tint(C.blue, .3));
+  for (let i = 0; i < 12; i++) { const w = 2 + Math.random() * 2.5, h = 3 + Math.random() * 9, b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.2), cityM);
+    b.position.set(-30 + i * 5 + Math.random() * 2, h / 2, -26 - Math.random() * 4); scene.add(b);
+  }
+  const sun = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), flat(C.yellow)); sun.position.set(-9, 14, -24); scene.add(sun);
+  const sun2 = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), flat(tint(C.pink, .5), { transparent: true, opacity: .6 })); sun2.position.set(-8.7, 13.7, -24.1); scene.add(sun2);
+  const cone = toon(C.pink), cg = new THREE.ConeGeometry(.25, .6, 12);
+  [[3.2, 1.6], [3.8, 1.1], [-3.6, 2.2]].forEach(p => { const c = new THREE.Mesh(cg, cone); c.position.set(p[0], .3, p[1]); scene.add(c); });
+}
+// подъёмник робота
+const lift = new THREE.Group(); scene.add(lift);
+const liftCol = new THREE.Mesh(new THREE.BoxGeometry(.5, 1, .5), toon(C.blue)); lift.add(liftCol);
+const liftTop = new THREE.Mesh(new RoundedBoxGeometry(1.7, .18, 1.5, 2, .05), toon(C.yellow)); lift.add(liftTop);
+// рельс крана сверху
+const rail = new THREE.Mesh(new RoundedBoxGeometry(11, .32, .5, 2, .08), toon(C.yellow)); scene.add(rail);
+const railStripe = new THREE.Mesh(new THREE.PlaneGeometry(11, .12), flat(C.ink)); railStripe.position.z = .26; rail.add(railStripe);
+
+// ---------- блоки ----------
+const blockGeo = new RoundedBoxGeometry(BW, BH, BD, 2, .07), labelGeo = new THREE.PlaneGeometry(BW * .84, BH * .78);
+const cableGeo = new THREE.CylinderGeometry(.025, .025, 1, 6); cableGeo.translate(0, .5, 0);
+const cableM = toon(C.ink, { noOutline: true }), hookM = toon(C.ink);
+const PAINT = [C.pink, tint(C.blue, .8), C.yellow, tint(C.green, .8)];
+function makeBlock(text, k) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(blockGeo, toon(PAINT[k % 4])); g.add(body);
+  const tex = canvasTex(256, 136, (x, w, h) => { x.fillStyle = HEX.paper; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 14); x.fill(); x.lineWidth = 6; x.strokeStyle = HEX.ink; x.stroke();
+    const fs = fitSize(x, text, 92, w - 44); drawLabel(x, text, w / 2 + 4, h / 2 + 3, fs, HEX.pink); drawLabel(x, text, w / 2, h / 2, fs, HEX.ink); });
+  const lab = new THREE.Mesh(labelGeo, flat(0xffffff, { map: tex })); lab.position.z = BD / 2 + .01; g.add(lab);
+  const cable = new THREE.Mesh(cableGeo, cableM); cable.position.y = BH / 2 + .12; g.add(cable);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(.14, .045, 6, 14, Math.PI * 1.4), hookM); hook.position.y = BH / 2 + .14; hook.rotation.z = Math.PI * .8; g.add(hook);
+  g.userData = { body, lab, cable, hook, tex };
+  scene.add(g); return g;
+}
+function clearChoices() { choices.forEach(c => { if (!c.userData.gone) disposeBlock(c); }); choices = []; }
+function disposeBlock(g) { scene.remove(g); g.userData.tex.dispose(); g.userData.lab.material.dispose(); g.userData.body.material.dispose(); }
+
+// ---------- робот ----------
+let robot = null, mixer = null, acts = {}, cur = null, robotH = 1.6;
+function play(n, once) { const a = acts[n]; if (!a) return; if (cur && cur !== a) cur.fadeOut(.2); a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = !!once; a.fadeIn(.2).play(); cur = a; }
+const mgr = new THREE.LoadingManager();
+let loaded = false;
+mgr.onProgress = (u, a, b) => { if (!loaded) MQ.loading(a / b * .9); };
+MQ.loading(.05);
+new GLTFLoader(mgr).load('assets/robot.glb', g => {
+  robot = g.scene;
+  restyle(robot, (name) => name === 'Main' ? C.yellow : name === 'Black' ? C.ink : tint(C.blue, .75));
+  const box = new THREE.Box3().setFromObject(robot), h = box.max.y - box.min.y; robot.scale.setScalar(1.55 / h); robotH = 1.55;
+  robot.rotation.y = .55; scene.add(robot);
+  mixer = new THREE.AnimationMixer(robot);
+  g.animations.forEach(c => { acts[c.name.split('|').pop().replace('Robot_', '')] = mixer.clipAction(c); });
+  mixer.addEventListener('finished', () => { if (!over) play('Idle'); });
+  play(over ? 'Wave' : 'Idle');
+  loaded = true; MQ.loading(false);
+}, undefined, () => { loaded = true; MQ.loading(false); });
+
+// ---------- состояние ----------
+let topic = 'rows', level = 0, prob = null, floors = [], choices = [], state = 'idle', active = null, sel = -1, firstTry = true;
+let score = 0, correct = 0, over = true, swingT = 0, carryT = 0, carryFrom = new THREE.Vector3(), falling = [], marks = [];
+const CH_X = [-3.45, -1.15, 1.15, 3.45];
+function top() { return BASE_H + floors.length * BH; }
+function topX() { return floors.length ? floors[floors.length - 1].position.x : 0; }
+function railY() { return top() + 4.9; }
+// Сложность растёт за раунд: из 6 задач уровня берём ту, чей ответ по величине соответствует месту в раунде.
+function ramp(fn, i, n) { const c = Array.from({ length: 6 }, fn); c.sort((x, y) => Math.abs(+x.a || 0) - Math.abs(+y.a || 0)); return c[Math.round(i / Math.max(1, n - 1) * 5)]; }
+function makeProb() { return ramp(() => topic === 'rows' ? lessonProb(level) : MQ.make(topic, level), floors.length, FLOORS); }
+function showPlan() {
+  const p = $('plan'); p.classList.add('swap');
+  setTimeout(() => {
+    $('q').innerHTML = MQ.fmt(prob.q.indexOf('?') >= 0 || prob.q.length > 22 ? prob.q : prob.q + (prob.q.indexOf('=') >= 0 ? ',  x = ?' : ' = ?')); $('q').classList.toggle('long', prob.q.length > 22);
+    const rv = $('rows'); rv.innerHTML = '';
+    if (prob.rows) { const d = prob.cols > 6 || prob.rows > 5 ? 13 : 17;
+      for (let i = 0; i < prob.rows; i++) { const r = document.createElement('div'); r.className = 'r'; r.style.setProperty('--d', d + 'px'); r.innerHTML = '<i></i>'.repeat(prob.cols) + '<b>' + prob.cols + '</b>'; rv.appendChild(r); } }
+    p.classList.remove('swap');
+  }, 130);
+}
+function drawFloors() { $('floors').innerHTML = Array.from({ length: FLOORS }, (_, i) => '<i class="' + (i < floors.length ? (marks[i] ? 'on' : 'miss') : '') + '"></i>').join(''); $('floor').textContent = floors.length; }
+function newProblem() {
+  prob = makeProb(); firstTry = true; sel = -1; active = null;
+  clearChoices();
+  const labels = prob.choices.slice(0, 4);
+  labels.forEach((s, i) => { const b = makeBlock(s, i + floors.length); b.userData.val = s; b.userData.ok = G.check(prob, s); b.userData.i = i; b.userData.drop = 1 + i * .12; b.position.set(CH_X[i], railY() - 1.3 + 4, 0); choices.push(b); });
+  state = 'dropin'; showPlan();
+}
+function startRound(t, l) {
+  topic = t; level = l; over = false; score = 0; correct = 0;
+  floors.forEach(disposeBlock); floors = []; marks = []; falling.forEach(f => disposeBlock(f.g)); falling = [];
+  $('score').textContent = 0; drawFloors(); $('tip').classList.remove('hide'); play('Wave', true); newProblem();
+}
+
+// ---------- действия ----------
+function pick(i) {
+  if (over || state !== 'pick' || MQ.paused) return; const b = choices[i]; if (!b || b.userData.gone) return;
+  active = b; sel = i; state = 'carry'; carryT = 0; carryFrom.copy(b.position); MQ.sfx('whoosh'); $('tip').classList.add('hide');
+}
+function drop() {
+  if (over || state !== 'swing' || MQ.paused) return;
+  state = 'fall'; active.userData.vy = 0; MQ.sfx('tick');
+}
+function screenOf(v) { const p = v.clone().project(cam); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; }
+function land() {
+  const b = active, u = b.userData, dx = b.position.x - topX(), sp = screenOf(b.position);
+  if (u.ok) {
+    const nx = topX() + Math.max(-.55, Math.min(.55, dx)); b.position.x = nx; b.position.y = top() + BH / 2; u.cable.visible = u.hook.visible = false; u.squash = 1;
+    floors.push(b); marks.push(firstTry); choices = choices.filter(c => c !== b); active = null;
+    if (firstTry) correct++;
+    const perfect = Math.abs(dx) < .14;
+    const r = MQ.good(sp.x, sp.y - 30, { points: perfect ? 15 : 10 }); score += r.points; $('score').textContent = score;
+    if (perfect) { MQ.callout(T('Точно в центр!', 'Dead centre!')); MQ.hitstop(70); } else MQ.hitstop(50);
+    MQ.sfx('thud'); MQ.burst(sp.x, sp.y + 20, 18, ['#1F1D24', '#E6E1D3', '#FFE800']); play(perfect ? 'Yes' : 'ThumbsUp', true); drawFloors();
+    choices.forEach(c => { if (!c.userData.gone) c.userData.leave = 1; });
+    state = 'settle';
+    setTimeout(() => { clearChoices(); if (floors.length >= FLOORS) finish(); else newProblem(); }, 650);
+  } else {
+    firstTry = false; u.gone = true; b.position.y = top() + BH / 2; u.cable.visible = u.hook.visible = false;
+    falling.push({ g: b, t: 0, dir: dx >= 0 ? 1 : -1, vy: 0, vx: 0 }); active = null;
+    MQ.bad(sp.x, sp.y - 20, { answer: prob.ans, explain: prob.explain }); MQ.sfx('thud'); play('No', true);
+    state = 'pick'; sel = -1;
+  }
+}
+function finish() {
+  over = true; state = 'idle'; play('Dance');
+  setTimeout(() => MQ.result({ correct, total: FLOORS, score, title: T('Башня построена', 'Tower complete') }), 1600);
+}
+
+// ---------- ввод ----------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+cv.addEventListener('pointerdown', e => {
+  if (over) return;
+  if (state === 'swing') { drop(); return; }
+  if (state !== 'pick') return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
+  const hits = ray.intersectObjects(choices.filter(c => !c.userData.gone), true);
+  if (hits.length) { let o = hits[0].object; while (o.parent && choices.indexOf(o) < 0) o = o.parent; pick(choices.indexOf(o)); }
+});
+addEventListener('keydown', e => {
+  if (over || MQ.paused) return;
+  if (state === 'swing' && (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown')) { drop(); e.preventDefault(); return; }
+  if (state !== 'pick') return;
+  const live = choices.map((c, i) => i).filter(i => !choices[i].userData.gone);
+  if (/^[1-4]$/.test(e.key)) { const i = +e.key - 1; if (live.indexOf(i) >= 0) pick(i); e.preventDefault(); return; }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { let k = live.indexOf(sel); k = k < 0 ? 0 : (k + (e.key === 'ArrowRight' ? 1 : -1) + live.length) % live.length; sel = live[k]; MQ.sfx('tick'); e.preventDefault(); }
+  if ((e.key === ' ' || e.key === 'Enter') && sel >= 0) { pick(sel); e.preventDefault(); }
+});
+MQ.autoplay = function () {
+  if (over) return;
+  if (state === 'pick') { const i = choices.findIndex(c => c.userData.ok && !c.userData.gone); if (i >= 0) pick(i); }
+  else if (state === 'swing') { swingT = 0; active.position.x = topX(); drop(); } // автоигра бросает точно над башней, не дожидаясь маятника
+};
+
+// ---------- кадр ----------
+const look = new THREE.Vector3(0, 3, 0), camPos = new THREE.Vector3(0, 5, 14), wantL = new THREE.Vector3(), wantP = new THREE.Vector3();
+let camYTop = top();
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); S.refreshDots();
+}
+addEventListener('resize', resize); resize();
+MQ.perf(renderer, () => S.refreshDots());
+const SW = [2.5, 2.1, 1.75];
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(.1, (t - last) / 1000); last = t;
+  if (mixer) mixer.update(dt);
+  const ty = top(), tx = topX(), ry = railY();
+  // кран и блоки на рельсе
+  rail.position.set(0, ry + .55, 0);
+  choices.forEach((b, i) => {
+    const u = b.userData; if (b === active) return;
+    const hx = CH_X[u.i], hy = ry - .9 - (u.gone ? 6 : 0);
+    if (u.leave) { b.position.y += dt * 14; }
+    else if (!u.gone) { b.position.x += (hx - b.position.x) * Math.min(1, dt * 10); b.position.y += (hy - b.position.y) * Math.min(1, dt * 7);
+      b.rotation.z = Math.sin(t / 700 + i) * .04; const s = (state === 'pick' && sel === i) ? 1.08 : 1; b.scale.setScalar(b.scale.x + (s - b.scale.x) * Math.min(1, dt * 12)); }
+    u.cable.scale.y = Math.max(.01, ry + .4 - (b.position.y + BH / 2 + .12));
+  });
+  if (state === 'dropin' && choices.every(b => Math.abs(b.position.y - (ry - .9)) < .08)) state = 'pick';
+  if (active) {
+    const u = active.userData;
+    if (state === 'carry') { carryT = Math.min(1, carryT + dt / .5); const k = carryT * carryT * (3 - 2 * carryT);
+      active.position.x = carryFrom.x + (tx - carryFrom.x) * k; active.position.y = carryFrom.y + (ty + 2.3 - carryFrom.y) * k;
+      if (carryT >= 1) { state = 'swing'; swingT = Math.random() < .5 ? 0 : Math.PI; } }
+    else if (state === 'swing') { swingT += dt * Math.PI * 2 / SW[level]; active.position.x = tx + Math.sin(swingT) * 1.5; active.position.y = ty + 2.3; active.rotation.z = -Math.cos(swingT) * .12; }
+    else if (state === 'fall') { u.vy -= 22 * dt; active.position.y += u.vy * dt; active.rotation.z *= .9; if (active.position.y - BH / 2 <= ty) land(); }
+    if (active) u.cable.scale.y = Math.max(.01, ry + .4 - (active.position.y + BH / 2 + .12)), u.cable.visible = state !== 'fall', u.hook.visible = state !== 'fall';
+  }
+  // этажи: пружинка при приземлении
+  floors.forEach(b => { const u = b.userData; if (u.squash > 0) { u.squash = Math.max(0, u.squash - dt * 4); const s = Math.sin(u.squash * Math.PI) * .18; b.scale.set(1 + s, 1 - s, 1 + s); } });
+  // неверные блоки: качнулся и упал
+  for (let i = falling.length - 1; i >= 0; i--) { const f = falling[i], g = f.g; f.t += dt;
+    if (f.t < .55) g.rotation.z = Math.sin(f.t * 22) * .12 * (1 - f.t);
+    else { g.rotation.z -= f.dir * dt * 4.2; f.vx = f.dir * 2.2; f.vy -= 20 * dt; g.position.x += f.vx * dt; g.position.y += f.vy * dt; }
+    if (g.position.y < -3) { disposeBlock(g); falling.splice(i, 1); } }
+  // подъёмник и робот
+  liftCol.scale.y = Math.max(.01, ty - .1); liftCol.position.set(tx - 2.6, (ty - .1) / 2, -.2); liftTop.position.set(tx - 2.6, ty - .02, -.1);
+  if (robot) { robot.position.set(tx - 2.6, ty + .07, 0); if (over && cur === acts.Dance) robot.rotation.y += dt * 1.4; }
+  // камера
+  camYTop += (ty - camYTop) * Math.min(1, dt * 2.5);
+  const vh = 2 * 14 * Math.tan(THREE.MathUtils.degToRad(19)), vw = vh * cam.aspect, shift = Math.min(vw * .12, 2.6);
+  wantL.set(tx * .5 - shift, camYTop + 1.9, 0); wantP.set(tx * .5 - shift + 1.2, camYTop + 3.2, 14);
+  look.lerp(wantL, Math.min(1, dt * 4)); camPos.lerp(wantP, Math.min(1, dt * 4)); cam.position.copy(camPos); cam.lookAt(look);
+  S.effect.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+fontsReady().then(() => {
+  MQ.menu({
+    title: { ru: 'Робот-строитель', en: 'Robot Builder' },
+    intro: { ru: 'Робот строит башню из блоков с ответами. Выбери блок с верным ответом и отпусти его точно над башней. Неверный блок не удержится и упадёт.', en: 'The robot builds a tower out of answer blocks. Pick the block with the right answer and drop it right on top. A wrong block wobbles and falls off.' },
+    original: { id: 'rows', ru: 'Умножение рядами', en: 'Rows and times', hint: { ru: '3 ряда по 4', en: '3 rows of 4' } },
+    play: { ru: 'Строить', en: 'Build' },
+    onStart: startRound
+  });
+});
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="robot"><\/script>')</script>
+</body>
+</html>
