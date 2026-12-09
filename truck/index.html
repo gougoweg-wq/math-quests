@@ -1,23 +1,49 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Ten Truck</title>
-<script src="../kit.js?v=1" data-pause></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ten Truck</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;font:800 24px/1.15 ui-rounded,"Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;color:#17324d;user-select:none;-webkit-user-select:none;touch-action:none}
-canvas{position:fixed;inset:0;display:block}
-#hud{position:fixed;inset:0;pointer-events:none}
-#eq{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fffffff2;border-radius:18px;padding:8px 26px;font-size:clamp(38px,8vw,64px);white-space:nowrap;box-shadow:0 8px 0 #0002}
-#eq b{color:#e8541e}#eq i{font-style:normal;color:#1c7ed6}
-#say{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#17324de8;color:#fff;border-radius:14px;padding:9px 20px;font-size:clamp(20px,3.6vw,28px);white-space:nowrap;max-width:96vw;text-align:center}
-#stars{position:absolute;top:16px;left:16px;font-size:26px;background:#fff9;border-radius:12px;padding:5px 12px}
-#snd{position:absolute;top:14px;right:14px;pointer-events:auto;border:0;background:#fff9;border-radius:12px;padding:8px 12px;font:inherit;font-size:18px;color:inherit;cursor:pointer}
-#next{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);pointer-events:auto;border:0;border-radius:16px;background:#2fbf71;color:#fff;font:inherit;font-size:30px;padding:12px 44px;box-shadow:0 7px 0 #1c8a4f;cursor:pointer}
-#ov{position:fixed;inset:0;display:grid;place-items:center;background:#17324dcc;padding:16px;z-index:5}
-#box{background:#fff;border-radius:24px;padding:24px 30px;text-align:center;max-width:520px}
-#box h1{margin:0 0 8px;font-size:clamp(40px,8vw,58px);color:#e8541e}#box p{margin:6px 0;font-size:24px}
-#act{margin-top:12px;border:0;border-radius:16px;background:#2fbf71;color:#fff;font:inherit;font-size:30px;padding:12px 44px;box-shadow:0 7px 0 #1c8a4f;cursor:pointer}
-[hidden]{display:none!important}
-</style></head><body>
-<div id="hud"><div id="stars"></div><button id="snd" type="button">Sound on</button><div id="eq"></div><div id="say"></div><button id="next" type="button" hidden>Next truck</button></div>
-<div id="ov"><div id="box"><h1>Ten Truck</h1><p>The truck takes exactly 10 blocks.</p><p>Tap a gap to cut the blue row.</p><button id="act" type="button">Play</button></div></div>
-<script type="module" src="game.js?v=2"></script>
-</body></html>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;-webkit-user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(30px,5.6vh,56px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop)}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#sign i{font-style:normal;color:var(--blue)}#sign u{text-decoration:none;color:var(--pink);text-shadow:.05em .035em 0 var(--ink)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#trucks{display:flex;gap:3px}#trucks i{width:12px;height:12px;border-radius:3px;border:2px solid var(--paper)}#trucks i.on{background:var(--yellow);border-color:var(--yellow)}#trucks i.miss{background:var(--pink);border-color:var(--pink)}
+#tank{position:absolute;pointer-events:none;font:600 16px/1 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:5px 10px;white-space:nowrap;transform:translate(-50%,0)}
+#tank b{font:400 22px/1 var(--display)}
+#tank:empty{display:none}
+.tag{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);padding:3px 9px;font:400 26px/1 var(--display);white-space:nowrap;box-shadow:3px 3px 0 var(--ink)}
+.tag.sel{background:var(--yellow)}
+.tick{position:absolute;pointer-events:none;transform:translate(-50%,0);font:400 22px/1 var(--display);color:var(--ink);text-shadow:var(--misreg);white-space:nowrap}
+.tick .mq-frac{font-size:.8em}
+#val{z-index:1;position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--yellow);border:3px solid var(--ink);border-radius:var(--r);padding:4px 10px;font:400 26px/1 var(--display);white-space:nowrap;box-shadow:4px 4px 0 var(--ink);display:none}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .4s;font:600 15px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;white-space:nowrap}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="truck"></script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c" aria-label="Loading dock with a crane, a conveyor belt and a truck"></canvas>
+  <div id="labels"></div>
+  <div id="tank"></div>
+  <div id="val"></div>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblTrucks"></span><span id="trucks"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="tip"></div>
+</div>
+<script type="module" src="game.js"></script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="truck"><\/script>')</script>
+</body>
+</html>
