@@ -1,22 +1,327 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Весы</title><link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;800&display=swap" rel="stylesheet">
-<style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#f3ede2;color:#2b2a28;font:700 20px "Exo 2",system-ui,sans-serif;user-select:none;touch-action:none}
-svg{position:fixed;inset:0;width:100%;height:100%}#eq{position:fixed;top:12px;left:50%;transform:translateX(-50%);font-size:clamp(32px,6vw,52px);background:#fffc;padding:6px 26px;border-radius:8px}
-#say{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);font-size:clamp(18px,3vw,24px);white-space:nowrap}#bar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:9px}
-button{font:800 21px "Exo 2";border:0;border-radius:6px;background:#2f6f62;color:#fff;height:52px;padding:0 22px;cursor:pointer}#re{background:#8a8378}</style></head><body><svg id="s" viewBox="0 0 1000 620"></svg><div id="eq"></div><div id="say"></div><div id="bar"><button id="ans">Проверить x</button><button id="re">Заново</button><button id="nx" hidden>Дальше</button></div>
-<script src="../kit.js?v=1" data-pause></script>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Весы</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.2deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(28px,5vh,50px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop)}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#bar{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:10px;align-items:center;white-space:nowrap}
+#bar .mq-btn{min-height:50px}
+#bar.col{left:auto;right:max(14px,env(safe-area-inset-right,0px));bottom:auto;top:50%;transform:translateY(-50%);flex-direction:column;align-items:stretch}
+#bar.col .lbl{font:800 13px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center}
+#bar .tw{background:var(--paper);color:var(--ink);font:400 22px/1 var(--display);padding:0 16px;min-width:70px}
+#bar .tw .mq-frac{font-size:17px}
+#say{font:700 17px/1.25 var(--body);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:8px 14px;max-width:min(760px,80vw);white-space:normal;text-align:center}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="vesy"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c" aria-label="Balance scales"></canvas>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblN"></span><b id="n">1/6</b></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="bar"></div>
+</div>
 <script>
-let R=[[3,5,0,20,5],[2,6,1,10,4],[5,1,2,13,4],[4,2,2,12,5],[6,1,4,9,4]];window.ROUNDS=R;let r=0,a,b,c,d,X;const s=document.getElementById('s'),$=i=>document.getElementById(i);
-function eqs(){const t=(p,q)=>[p?(p==1?'x':p+'x'):'',q?q:''].filter(Boolean).join(' + ')||'0';return t(a,b)+' = '+t(c,d)}
-function load(){[a,b,c,d,X]=R[r];$('nx').hidden=true;$('ans').hidden=false;$('say').textContent='Убирай одинаковое с обеих чаш, чтобы весы не наклонились.';draw()}
-function pan(cx,y,p,q,side){let h='',col=0,row=0;const place=(w,ht)=>{const px=cx-105+col*44,py=y-ht-row*46;col++;if(col>5){col=0;row++}return[px,py]};
-for(let i=0;i<p;i++){const[x,yy]=place();h+='<g onclick="rm(\''+side+'\',\'x\')" style="cursor:pointer"><rect x="'+x+'" y="'+(y-42-row*46+ (col==0?46:0))+'" width="40" height="40" rx="6" fill="url(#gx)" stroke="#6d3b12"/><text x="'+(x+20)+'" y="'+(y-14-row*46+(col==0?46:0))+'" text-anchor="middle" fill="#fff" font-size="24">x</text></g>'}
-for(let i=0;i<q;i++){const[x]=place();h+='<g onclick="rm(\''+side+'\',\'u\')" style="cursor:pointer"><circle cx="'+(x+20)+'" cy="'+(y-20-row*46+(col==0?46:0))+'" r="18" fill="url(#gu)" stroke="#3b4a57"/><text x="'+(x+20)+'" y="'+(y-13-row*46+(col==0?46:0))+'" text-anchor="middle" fill="#fff" font-size="19">1</text></g>'}return h}
-function draw(){const L=a*X+b,Rr=c*X+d,t=Math.max(-12,Math.min(12,(Rr-L)*1.5)),ra=t*Math.PI/180,dx=270*Math.cos(ra),dy=270*Math.sin(ra),cx=500,cy=190,lx=cx-dx,ly=cy-dy,rx=cx+dx,ry=cy+dy,py=150+0;
-s.innerHTML='<defs><linearGradient id="gx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c47a35"/><stop offset="1" stop-color="#8c4f1b"/></linearGradient><radialGradient id="gu" cx=".35" cy=".3"><stop offset="0" stop-color="#9fb4c4"/><stop offset="1" stop-color="#4c6070"/></radialGradient><linearGradient id="br" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a6a2c"/><stop offset=".5" stop-color="#e6c877"/><stop offset="1" stop-color="#8a6a2c"/></linearGradient></defs><rect x="485" y="190" width="30" height="330" fill="url(#br)"/><ellipse cx="500" cy="530" rx="120" ry="18" fill="url(#br)"/><line x1="'+lx+'" y1="'+ly+'" x2="'+rx+'" y2="'+ry+'" stroke="url(#br)" stroke-width="14" stroke-linecap="round"/><circle cx="500" cy="190" r="18" fill="#e6c877"/>'+[[lx,ly],[rx,ry]].map(([x,y])=>'<path d="M'+x+' '+y+' L'+(x-140)+' '+(y+py)+' M'+x+' '+y+' L'+(x+140)+' '+(y+py)+'" stroke="#8a6a2c" stroke-width="3"/><path d="M'+(x-150)+' '+(y+py)+' Q'+x+' '+(y+py+60)+' '+(x+150)+' '+(y+py)+' Z" fill="url(#br)"/>').join('')+pan(lx,ly+py,a,b,'L')+pan(rx,ry+py,c,d,'R');$('eq').textContent=eqs()}
-window.rm=(sd,t)=>{if(sd=='L'){if(t=='x'&&a)a--;if(t=='u'&&b)b--}else{if(t=='x'&&c)c--;if(t=='u'&&d)d--}const L=a*X+b,Rr=c*X+d;$('say').textContent=L===Rr?'Весы ровно. Равенство сохранилось.':'Весы наклонились: сними то же самое с другой чаши.';draw()};
-$('ans').onclick=()=>{const L=a*X+b,Rr=c*X+d;if(L!==Rr){MQ.bad();$('say').textContent='Сначала выровняй весы.';return}if(a&&!b&&!c&&d){MQ.good();$('say').textContent=a+'x = '+d+', значит x = '+(d/a);$('ans').hidden=true;$('nx').hidden=false;$('nx').textContent=r<R.length-1?'Дальше':'Заново';return}$('say').textContent='Оставь иксы на одной чаше, а гирьки на другой.'};
-$('nx').onclick=()=>{r=(r+1)%R.length;load()};$('re').onclick=load;
-// Меню: уравнения урока или новые ax + b = cx + d (x от 1 до 5, гирек не больше 20)
-const ORIG=R;function makeR(l){const X=(p,q)=>p+Math.floor(Math.random()*(q-p+1)),out=[];while(out.length<5){const x=X(1,5),c=l===0?0:X(l===1?0:1,2),a=c+X(1,3),b=l===0?0:X(1,6),d=(a-c)*x+b;if(d>20||a>6||out.some(o=>o.join()===[a,b,c,d,x].join()))continue;out.push([a,b,c,d,x])}return out}
-MQ.menu({title:'⚖️ Весы',intro:'Убирай одинаковое с обеих чаш, чтобы весы не наклонились, и найди x.',original:['orig','⭐ Как в уроке'],topics:[['gen','🎲 Новые уравнения']],onStart:(t,l)=>{R=t==='orig'?ORIG:makeR(l);window.ROUNDS=R;r=0;load()}});
-</script></body></html>
+/* Весы. Тема урока: уравнение ax + b = cx + d на чашах. Мешочки x и гирьки по 1. Сними одинаковое с обеих чаш, пока x не останется один.
+   Нажми на гирьку: снимешь её и все над ней. Потом нажми на другую чашу: с неё снимется столько же. Весы честные: наклон считается по настоящему x.
+   Остальные темы: на левой чаше ящик с примером, на правую кладёшь гири (100, 10, 1 или доли), потом «Взвесить». */
+(function(){
+var T=MQ.t, G=MQ.Gen, R=G.R, pick=G.pick, shuffle=G.shuffle, M='−';
+var VW=1280, VH=720, PIV={x:640,y:228}, ARM=330, HANG=205, PANW=300;
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',GREEN='#00A95C';
+var cv=document.getElementById('c'), g=cv.getContext('2d'), sign=document.getElementById('sign'), bar=document.getElementById('bar');
+var sc=1, ox=0, oy=0, dpr=1;
+document.getElementById('lblN').textContent=T('Задача','Puzzle');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2}
+addEventListener('resize',resize);resize();
+function num(v){return v<0?M+(-v):String(v)}
+function lin(a,b){if(!a&&!b)return '0';var s=a?(a===1?'x':a+'x'):'';if(b)s+=(s?' + ':'')+b;return s}
+
+// ---------- уравнения для весов (все числа положительные, x целый) ----------
+var LESSON=[[3,5,0,20,5],[2,6,1,10,4],[5,1,2,13,4],[4,2,2,12,5],[6,1,4,9,4]]; // как в уроке: a, b, c, d, x
+function eqGen(kind,l){
+  for(var g2=0;g2<500;g2++){
+    var x,a,b,c,d;
+    if(kind==='scale'){x=R(1,l===2?7:5);c=l===0?R(0,1):R(l===1?0:1,l===1?2:3);a=c+R(1,l===2?3:2);b=l===0&&Math.random()<.5?0:R(1,l===2?9:6);}
+    else{x=R(1,[9,8,7][l]);
+      if(l===0){if(Math.random()<.5){a=1;b=R(2,12);c=0}else{a=R(2,4);b=0;c=0}}
+      else if(l===1){a=R(2,4);b=R(1,9);c=Math.random()<.3?1:0;if(c)a=Math.max(a,2)}
+      else{c=R(1,3);a=c+R(1,3);b=R(0,9)}}
+    d=(a-c)*x+b;
+    var cap=kind==='scale'?[20,24,32][l]:[24,30,34][l];
+    if(d>cap||a*x+b>48||a>9)continue;
+    return [a,b,c,d,x];
+  }
+  return [2,3,0,11,4];
+}
+function cost(e){return e[2]*3+(e[1]?1:0)+e[0]*.5+e[3]/10}
+// ---------- примеры для взвешивания ----------
+function mk(t,l,o){var p=MQ.make(t,l,o);if(p.unit==='%'&&MQ.L==='en')p.q=p.q.replace(/^What % of (\S+) is (\S+)\?$/,'$1 is what % of $2?');return p} // EN-формулировка gen.js читается наоборот
+function wProb(l){var p=mk(topic,l,{int:topic==='pct'}),af=p.af&&p.af.d>1?p.af:{n:p.a,d:1};return {p:p,ans:af}}
+
+// ---------- состояние ----------
+var topic='scale', level=0, mode='eq', list=[], idx=0, score=0, correct=0, clean=true, busy=false, over=true;
+var E=null, held=null, dividing=false, ang=0, vel=0, lockBeam=false, pieces=[], solvedT=0;
+var W=null; // взвешивание: {p, ans, tray:[{n,d}], right:[counts], peg:true}
+function frAdd(a,b){return G.fr(a.n*b.d+b.n*a.d,a.d*b.d)}
+function frS(f){return f.d===1?String(f.n):f.n+'/'+f.d}
+function frV(f){return f.n/f.d}
+
+function setSign(s){sign.classList.add('swap');setTimeout(function(){sign.innerHTML=MQ.fmt(s);sign.classList.remove('swap')},120)}
+function say(s){var e=document.getElementById('say');if(e)e.innerHTML=s}
+function startRound(t,l){
+  topic=t;level=l;mode=(t==='scale'||t==='eq')?'eq':'w';idx=0;score=0;correct=0;over=false;busy=false;document.getElementById('score').textContent=0;
+  if(mode==='eq'){
+    var arr=[];if(t==='scale'&&l===0)arr=shuffle(LESSON.map(function(e){return e.slice()})).slice(0,4);
+    while(arr.length<6){var e=eqGen(t,l);if(!arr.some(function(q){return q.join()===e.join()}))arr.push(e)}
+    list=arr.sort(function(p,q){return cost(p)-cost(q)}); // от простого к сложному
+  }else{
+    var ps=[];for(var i=0;i<8;i++){var w=wProb(l);if(ps.some(function(q){return q.p.q===w.p.q})){i--;continue}ps.push(w)}
+    list=ps.sort(function(p,q){return pieceCount(p.ans)-pieceCount(q.ans)});
+  }
+  next();
+}
+function pieceCount(f){if(f.d>1)return 10+f.n;var v=Math.abs(f.n);return Math.floor(v/100)+Math.floor(v%100/10)+v%10+(v>=100?20:v>=10?10:0)}
+function next(){
+  document.getElementById('n').textContent=(idx+1)+'/'+list.length;clean=true;held=null;dividing=false;busy=false;
+  if(mode==='eq'){var e=list[idx];E={pan:[{x:e[0],u:e[1]},{x:e[2],u:e[3]}],X:e[4]};lockBeam=false;showEqBar();updEq();if(isoState()>=0)afterMove()}
+  else{var w=list[idx];W={p:w.p,ans:w.ans,tray:tray(w),right:[],peg:true};lockBeam=true;ang=0;vel=0;showWBar();setSign(w.p.q.indexOf('?')>=0?w.p.q:w.p.q+' = ?')}
+}
+
+// ---------- режим уравнения ----------
+function eqText(){var p=E.pan;return lin(p[0].x,p[0].u)+' = '+lin(p[1].x,p[1].u)}
+function updEq(){setSign(eqText());}
+function showEqBar(){bar.className='';bar.innerHTML='<div id="say"></div>';say(T('Нажми на мешочек или гирьку, потом на другую чашу: снимешь одинаковое с обеих сторон.','Tap a bag or a weight, then tap the other pan: the same comes off both sides.'))}
+function sideW(s){var p=E.pan[s],w=p.x*E.X+p.u;if(held&&held.side===s)w-=held.type==='x'?held.n*E.X:held.n;return w}
+function isoState(){ // одна чаша только x, другая только гирьки
+  var p=E.pan;for(var s=0;s<2;s++){var o=1-s;if(p[s].x>0&&p[s].u===0&&p[o].x===0)return s}return -1;
+}
+function takeFrom(s,type,k){ // клик по предмету: k = сколько штук (гирька и все над ней)
+  if(busy||over||MQ.paused)return;
+  var p=E.pan[s];
+  if(dividing){if(type==='x'&&s===isoState())divide(s);else{MQ.sfx('tick');say(T('Нажми на мешочек x: раздели обе чаши на '+p.x+' одинаковых частей.','Tap an x bag to split both pans into equal groups.'))}return}
+  if(!held){held={side:s,type:type,n:k};MQ.sfx('whoosh');say(T('Весы наклонились. Теперь сними столько же с другой чаши.','The scales tip. Now take the same amount off the other pan.'));return}
+  if(held.side===s){
+    if(held.type===type){var av=type==='x'?p.x:p.u;if(held.n>=av){MQ.sfx('tick');return}held.n=Math.min(av,held.n+k);MQ.sfx('whoosh');return} // больше, чем лежит на чаше, не снять
+    held={side:s,type:type,n:k};MQ.sfx('whoosh');return;
+  }
+  var o=E.pan[s],need=held.n,hp=E.pan[held.side],sx=panPos(s).x,sy=panPos(s).y-80;
+  if(held.type!==type){miss(sx,sy,held.type==='x'?T('Сняли x','You took x'):T('Сняли гирьки','You took weights'),T('С обеих чаш снимают одинаковое: x с x, гирьки с гирьками. Иначе весы перекосит.','Take the same thing off both sides: x with x, weights with weights. Otherwise the scales tip.'));return}
+  var have=type==='x'?o.x:o.u;
+  if(have<need){miss(sx,sy,T('Здесь только ','Only ')+have,T('С этой чаши нельзя снять '+need+(type==='x'?' x':'')+', здесь только '+have+'. Возьми с первой чаши меньше.','You cannot take '+need+(type==='x'?' x':'')+' from this pan, it only has '+have+'. Take less from the first pan.'));return}
+  if(type==='x'){hp.x-=need;o.x-=need}else{hp.u-=need;o.u-=need}
+  held=null;MQ.sfx('pop');MQ.float(ox+PIV.x*sc,oy+(PIV.y-40)*sc,M+' '+(type==='x'?(need===1?'x':need+'x'):need)+T(' с обеих сторон',' from both sides'));
+  updEq();afterMove();
+}
+function miss(x,y,ans,ex){clean=false;held=null;MQ.bad(ox+x*sc,oy+y*sc,{answer:ans,explain:ex,ms:3400});score=Math.max(0,score-5);document.getElementById('score').textContent=score}
+function afterMove(){
+  var s=isoState();
+  if(s<0){say(T('Ровно. Что ещё можно снять с обеих чаш?','Balanced. What else can come off both pans?'));return}
+  var p=E.pan[s],o=E.pan[1-s];
+  if(p.x===1){solved();return}
+  dividing=true;say(T('Слева '+p.x+' мешочка, справа '+o.u+'. Нажми на мешочек: раздели обе чаши на '+p.x+' части.','There are '+p.x+' bags against '+o.u+'. Tap a bag to split both pans into '+p.x+' equal groups.'));
+}
+function divide(s){
+  var p=E.pan[s],o=E.pan[1-s],k=p.x;busy=true;MQ.sfx('whoosh');
+  MQ.float(ox+PIV.x*sc,oy+(PIV.y-40)*sc,'÷ '+k+T(' с обеих сторон',' on both sides'));
+  setTimeout(function(){o.u=o.u/k;p.x=1;dividing=false;updEq();busy=false;solved()},450);
+}
+function solved(){
+  busy=true;var s=isoState(),v=E.pan[1-s].u;
+  setSign('x = '+v);
+  var r=MQ.good(ox+PIV.x*sc,oy+(PIV.y+60)*sc,{points:30});score+=r.points;if(clean)correct++;document.getElementById('score').textContent=score;MQ.hitstop(70);MQ.sfx('stamp');
+  say(T('Готово: x = '+v+'. Проверка: '+list[idx][0]+'·'+v+(list[idx][1]?' + '+list[idx][1]:'')+' = '+(list[idx][0]*v+list[idx][1])+(list[idx][2]?', '+list[idx][2]+'·'+v+' + '+list[idx][3]:', '+list[idx][3])+' = '+(list[idx][2]*v+list[idx][3]),
+        'Done: x = '+v+'. Check: '+list[idx][0]+'·'+v+(list[idx][1]?' + '+list[idx][1]:'')+' = '+(list[idx][0]*v+list[idx][1])+(list[idx][2]?', '+list[idx][2]+'·'+v+' + '+list[idx][3]:', '+list[idx][3])+' = '+(list[idx][2]*v+list[idx][3])));
+  setTimeout(advance,1500);
+}
+function advance(){idx++;if(idx>=list.length){over=true;MQ.result({correct:correct,total:list.length,score:score,title:mode==='eq'?T('Все x найдены','Every x found'):T('Всё взвешено','All weighed')});return}next()}
+
+// ---------- режим взвешивания ----------
+function tray(w){
+  if(w.ans.d>1){var ds=[w.ans.d];(w.p.q.match(/\d+\/(\d+)/g)||[]).forEach(function(m){var d=+m.split('/')[1];if(ds.indexOf(d)<0)ds.push(d)});
+    ds=ds.slice(0,3).sort(function(a,b){return a-b});return [{n:1,d:1}].concat(ds.map(function(d){return {n:1,d:d}}))}
+  var v=w.ans.n,t=[];if(v>=100)t.push({n:100,d:1});if(v>=10)t.push({n:10,d:1});t.push({n:1,d:1});if(v<10)t.splice(0,0,{n:5,d:1});return t;
+}
+function showWBar(){
+  bar.className='col';var h='<span class="lbl">'+T('Гири','Weights')+'</span>';W.tray.forEach(function(f,i){h+='<button class="mq-btn tw" type="button" data-i="'+i+'">+'+MQ.fmt(frS(f))+'</button>'});
+  h+='<button class="mq-btn pink" type="button" id="weigh">'+T('Взвесить','Weigh')+'</button>';bar.innerHTML=h;
+  bar.querySelectorAll('.tw').forEach(function(b){b.onclick=function(){addW(+b.dataset.i,1)}});
+  document.getElementById('weigh').onclick=weigh;
+}
+function rightSum(){var s={n:0,d:1};W.right.forEach(function(c,i){if(c)s=frAdd(s,{n:W.tray[i].n*c,d:W.tray[i].d})});return s}
+function addW(i,k){if(busy||over||MQ.paused||mode!=='w')return;W.right[i]=(W.right[i]||0)+k;if(W.right[i]<0)W.right[i]=0;relock();MQ.sfx(k>0?'thud':'tick')}
+function relock(){if(!W.peg){W.peg=true;lockBeam=true}}
+function weigh(){
+  if(busy||over||MQ.paused||mode!=='w')return;busy=true;W.peg=false;lockBeam=false;MQ.sfx('whoosh');
+  setTimeout(function(){
+    var s=rightSum(),ok=Math.abs(frV(s)-frV(W.ans))<1e-9,x=ox+PIV.x*sc,y=oy+(PIV.y+70)*sc;
+    if(ok){var r=MQ.good(x,y,{points:20});score+=r.points;if(clean)correct++;document.getElementById('score').textContent=score;MQ.hitstop(60);MQ.sfx('stamp');setSign((W.p.q.indexOf('?')>=0?W.p.q.replace(/\?$/,'')+' →':W.p.q+' =')+' '+frS(W.ans)+(W.p.unit==='%'?'%':''));setTimeout(advance,1100)}
+    else{clean=false;score=Math.max(0,score-5);document.getElementById('score').textContent=score;
+      MQ.bad(x,y,{answer:W.p.ans,explain:(frV(s)<frV(W.ans)?T('Мало: ','Too light: '):T('Много: ','Too heavy: '))+frS(s)+(frV(s)<frV(W.ans)?' < ':' > ')+frS(W.ans)+'. '+W.p.explain,ms:3800});busy=false}
+  },900);
+}
+
+// ---------- ввод ----------
+function toL(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+cv.addEventListener('pointerdown',function(e){
+  if(over||busy)return;var m=toL(e);
+  for(var i=pieces.length-1;i>=0;i--){var q=pieces[i];if(m.x>=q.x&&m.x<=q.x+q.w&&m.y>=q.y&&m.y<=q.y+q.h){q.fn();return}}
+  if(mode==='eq'&&held){for(var s=0;s<2;s++){var pp=panPos(s);if(Math.abs(m.x-pp.x)<PANW/2&&m.y>pp.y-200&&m.y<pp.y+30){if(s!==held.side){var o=E.pan[s];takeFrom(s,held.type,0)}return}}}
+});
+addEventListener('keydown',function(e){
+  if(over||busy)return;var k=e.key;
+  if(mode==='eq'){var map={'1':[0,'x'],'2':[0,'u'],'3':[1,'x'],'4':[1,'u']}[k];if(map){var p=E.pan[map[0]];if((map[1]==='x'?p.x:p.u)>0)takeFrom(map[0],map[1],1);else MQ.sfx('tick');e.preventDefault()}}
+  else{var n=+k;if(n>=1&&n<=W.tray.length){addW(n-1,1);e.preventDefault()}if(k==='Backspace'){for(var i=W.right.length-1;i>=0;i--)if(W.right[i]){addW(i,-1);break}e.preventDefault()}if(k===' '||k==='Enter'){weigh();e.preventDefault()}}
+});
+MQ.autoplay=function(){
+  if(busy||over)return;
+  if(mode==='w'){var s=rightSum(),need=frV(W.ans)-frV(s);
+    if(Math.abs(need)<1e-9){weigh();return}
+    if(need<0){W.right=[];relock();return}
+    var last=W.tray.length-1,one=W.tray[0].d===1&&W.tray[0].n===1&&W.ans.d>1;
+    if(W.ans.d>1){if(need>=1-1e-9){addW(0,Math.floor(need+1e-9));return}var ui=W.tray.findIndex(function(f){return f.d===W.ans.d});addW(ui,Math.round(need*W.ans.d));return}
+    for(var i=0;i<W.tray.length;i++){var v=W.tray[i].n;if(v<=need+1e-9){addW(i,Math.floor(need/v+1e-9));return}}return}
+  if(held){takeFrom(1-held.side,held.type,0);return}
+  if(dividing){takeFrom(isoState(),'x',1);return}
+  var p=E.pan;if(p[0].x&&p[1].x){takeFrom(0,'x',Math.min(p[0].x,p[1].x));return}
+  if(p[0].u&&p[1].u){var m=Math.min(p[0].u,p[1].u);takeFrom(p[0].u===m?0:1,'u',m);return}
+};
+
+// ---------- рисование ----------
+var dots=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.22)';x.beginPath();x.arc(4,4,1.6,0,7);x.fill();return c})(),dotPat=null;
+function panPos(s){var sgn=s?1:-1,ax=PIV.x+sgn*ARM*Math.cos(ang),ay=PIV.y+sgn*ARM*Math.sin(ang);return {x:ax,y:ay+HANG,ax:ax,ay:ay}}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function ink(fill,path,alpha){g.save();g.globalCompositeOperation='multiply';g.globalAlpha=alpha||1;g.fillStyle=fill;path();g.fill();g.restore();g.strokeStyle=INK;g.lineWidth=3;path();g.stroke()}
+function text(s,x,y,size,col){g.fillStyle=col||INK;g.textAlign='center';g.textBaseline='middle';g.font=size+'px "Dela Gothic One"';g.fillText(s,x,y)}
+function bag(x,y,ghost){ // мешочек x, (x,y) левый нижний угол, 52x58
+  g.save();if(ghost){g.globalAlpha=.45}
+  ink(PINK,function(){g.beginPath();g.moveTo(x+8,y);g.quadraticCurveTo(x-2,y-40,x+18,y-46);g.lineTo(x+34,y-46);g.quadraticCurveTo(x+54,y-40,x+44,y);g.closePath()});
+  ink(YEL,function(){g.beginPath();g.moveTo(x+16,y-46);g.lineTo(x+20,y-56);g.lineTo(x+32,y-56);g.lineTo(x+36,y-46);g.closePath()},.9);
+  text('x',x+26,y-20,26);g.restore();
+}
+function disc(x,y,w,col,label,ghost,h){ // гиря-шайба, (x,y) левый верхний
+  h=h||15;g.save();if(ghost)g.globalAlpha=.45;ink(col,function(){rr(x,y,w,h,6)});if(label){g.fillStyle=col===BLUE?PAPER:INK;g.textAlign='center';g.textBaseline='middle';g.font='800 '+(h>15?14:11)+'px "Golos Text"';g.fillText(label,x+w/2,y+h/2+1)}g.restore();
+}
+function drawPan(s,t){
+  var pp=panPos(s),x=pp.x,y=pp.y;
+  g.strokeStyle=INK;g.lineWidth=2.5;g.beginPath();g.moveTo(pp.ax,pp.ay);g.lineTo(x-PANW/2+10,y);g.moveTo(pp.ax,pp.ay);g.lineTo(x+PANW/2-10,y);g.stroke();
+  ink(BLUE,function(){g.beginPath();g.moveTo(x-PANW/2,y);g.quadraticCurveTo(x,y+46,x+PANW/2,y);g.closePath()},.55);
+  ink(PAPER,function(){g.beginPath();g.ellipse(pp.ax,pp.ay,8,8,0,0,7)});
+  return pp;
+}
+function layoutEq(s){ // предметы на чаше: мешочки, потом столбики гирек по 5
+  var p=E.pan[s],items=[],hx=held&&held.side===s&&held.type==='x'?held.n:0,hu=held&&held.side===s&&held.type==='u'?held.n:0;
+  var nx=p.x-hx,nu=p.u-hu;
+  for(var i=0;i<nx;i++)items.push({t:'x',w:52,h:58});
+  var cols=[];for(var r=nu;r>0;r-=5)cols.push(Math.min(5,r));
+  cols.forEach(function(h){items.push({t:'u',w:46,h:h*15+2,n:h})});
+  return {items:items,hx:hx,hu:hu};
+}
+function placeRow(items,cx,y0,maxW){ // раскладка в ряды снизу вверх
+  var rows=[[]],w=0;items.forEach(function(it){if(w+it.w>maxW&&rows[rows.length-1].length){rows.push([]);w=0}rows[rows.length-1].push(it);w+=it.w+6});
+  var y=y0;rows.forEach(function(row){var tw=row.reduce(function(a,it){return a+it.w+6},-6),x=cx-tw/2,rh=0;row.forEach(function(it){it.x=x;it.y=y;x+=it.w+6;rh=Math.max(rh,it.h)});y-=rh+6});
+}
+function drawEqSide(s){
+  var pp=drawPan(s),L=layoutEq(s),baseY=pp.y-2,ucount=0;
+  placeRow(L.items,pp.x,baseY,PANW-30);
+  // u-столбики: считаем, сколько гирек над каждой шайбой (по порядку от последнего столбика)
+  var totalU=E.pan[s].u-L.hu,seen=0;
+  L.items.forEach(function(it){
+    if(it.t==='x'){bag(it.x,it.y,false);pieces.push({x:it.x,y:it.y-58,w:52,h:60,fn:(function(){return function(){takeFrom(s,'x',1)}})()})}
+    else{for(var k=0;k<it.n;k++){var dy=it.y-15-k*15;disc(it.x,dy,46,BLUE,'1');
+      (function(kk,n){pieces.push({x:it.x,y:dy,w:46,h:15,fn:function(){takeFrom(s,'u',n-kk)}})})(k,it.n)}}
+  });
+  // то, что держим в руке, висит над чашей
+  if(held&&held.side===s){var hy=590,hi=[];
+    if(held.type==='x')for(var i=0;i<held.n;i++)hi.push({t:'x',w:52,h:58});else for(var r=held.n;r>0;r-=5)hi.push({t:'u',w:46,h:Math.min(5,r)*15+2,n:Math.min(5,r)});
+    placeRow(hi,pp.x,hy,PANW);g.save();g.setLineDash([8,6]);g.strokeStyle=PINK;g.lineWidth=3;
+    hi.forEach(function(it){if(it.t==='x')bag(it.x,it.y,true);else for(var k=0;k<it.n;k++)disc(it.x,it.y-15-k*15,46,BLUE,'1',true)});g.restore();
+    text(T('снято с чаши','taken off'),pp.x,hy+20,15,'#5D5866');
+  }
+}
+function drawWSide(){
+  // левая чаша: ящик с примером
+  var pl=drawPan(0),cw=230,ch=120,x=pl.x-cw/2,y=pl.y-ch-2;
+  ink(YEL,function(){rr(x,y,cw,ch,8)},.85);
+  g.fillStyle='rgba(31,29,36,.08)';for(var i=1;i<4;i++)g.fillRect(x+6,y+i*ch/4,cw-12,2);
+  g.save();g.fillStyle=PAPER;rr(x+14,y+22,cw-28,ch-44,6);g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();g.restore();
+  qText(W.p.q,pl.x,y+ch/2,cw-36);
+  // правая чаша: столбики гирь по номиналам
+  var pr=drawPan(1),cols=[];W.tray.forEach(function(f,i){var c=W.right[i]||0;if(c)cols.push({i:i,f:f,c:c})});
+  var colW=W.tray[0].d>1?58:56,tw=cols.length*(colW+8)-8,cx=pr.x-tw/2;
+  var COL=[PINK,BLUE,YEL,GREEN];
+  cols.forEach(function(cl,k){var per=Math.min(cl.c,10),gx=cx+k*(colW+8),ext=cl.c>10?cl.c-10:0;
+    for(var j=0;j<per;j++){var dy=pr.y-2-20-j*20;disc(gx,dy,colW,COL[cl.i%4],frS(cl.f),false,20);(function(jj,ii,c){pieces.push({x:gx,y:dy,w:colW,h:20,fn:function(){addW(ii,-(c-jj))}})})(j,cl.i,cl.c)}
+    if(ext)text('+'+ext,gx+colW/2,pr.y-2-20-per*20-14,16);
+  });
+  var s=rightSum();g.font='800 18px "Golos Text"';g.fillStyle=INK;g.textAlign='center';g.fillText(T('на чаше: ','on the pan: ')+(s.n?frS(s):'0'),pr.x,pr.y+52);
+  if(W.peg){g.save();g.translate(PIV.x,PIV.y+30);ink(YEL,function(){g.beginPath();g.moveTo(-22,22);g.lineTo(22,22);g.lineTo(0,-6);g.closePath()});g.restore();
+}
+}
+function qText(s,x,y,maxW){ // пример на ящике: дроби столбиком
+  var parts=s.split(/(\d+\/\d+)/),fs=30,wid;
+  function width(f){g.font=f+'px "Dela Gothic One"';return parts.reduce(function(a,p){if(/^\d+\/\d+$/.test(p)){var q=p.split('/');return a+Math.max(g.measureText(q[0]).width,g.measureText(q[1]).width)*.7+8}return a+g.measureText(p).width},0)}
+  while((wid=width(fs))>maxW&&fs>12)fs-=2;
+  if(wid>maxW||s.length>24){ // длинный текст (проценты): в две строки
+    var words=s.split(' '),half=Math.ceil(words.length/2);fs=18;g.font=fs+'px "Dela Gothic One"';
+    [words.slice(0,half).join(' '),words.slice(half).join(' ')].forEach(function(l2,i){var f2=fs;while(g.measureText(l2).width>maxW&&f2>10){f2--;g.font=f2+'px "Dela Gothic One"'}text(l2,x,y+(i?14:-14),f2)});return}
+  var cx=x-wid/2;g.textBaseline='middle';g.textAlign='left';g.fillStyle=INK;
+  parts.forEach(function(p){if(/^\d+\/\d+$/.test(p)){var q=p.split('/'),f=fs*.7;g.font=f+'px "Dela Gothic One"';var w=Math.max(g.measureText(q[0]).width,g.measureText(q[1]).width)+8;
+      g.textAlign='center';g.fillText(q[0],cx+w/2,y-f*.55);g.fillText(q[1],cx+w/2,y+f*.62);g.fillRect(cx+2,y-1.5,w-4,3);g.textAlign='left';cx+=w}
+    else{g.font=fs+'px "Dela Gothic One"';g.fillText(p,cx,y);cx+=g.measureText(p).width}});
+}
+var last=0;
+function frame(t){
+  var dt=Math.min(50,t-(last||t))/1000;last=t;
+  // физика коромысла: пружина к целевому углу
+  var target=0;
+  if(!over&&!lockBeam){
+    if(mode==='eq'&&E){var lw=sideW(0),rw=sideW(1);target=Math.max(-.2,Math.min(.2,(rw-lw)/Math.max(lw,rw,1)*.6))}
+    else if(mode==='w'&&W){var a=frV(W.ans),b=frV(rightSum());target=Math.max(-.2,Math.min(.2,(b-a)/Math.max(a,b,1e-9)*.6))}
+  }
+  if(!MQ.paused){vel+=(target-ang)*60*dt;vel*=Math.pow(.04,dt);ang+=vel*dt*6}
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  if(!dotPat)dotPat=g.createPattern(dots,'repeat');
+  // стол
+  g.fillStyle='#E6E1D3';g.fillRect(-400,600,VW+800,200);g.fillStyle=dotPat;g.fillRect(-400,600,VW+800,200);g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(-400,600);g.lineTo(VW+400,600);g.stroke();
+  // стойка
+  ink(BLUE,function(){g.beginPath();g.moveTo(PIV.x-14,PIV.y);g.lineTo(PIV.x+14,PIV.y);g.lineTo(PIV.x+20,592);g.lineTo(PIV.x-20,592);g.closePath()},.8);
+  ink(PINK,function(){g.beginPath();g.ellipse(PIV.x,598,110,16,0,0,7)},.8);
+  pieces=[];
+  if(mode==='eq'&&E){drawEqSide(0);drawEqSide(1)}else if(W)drawWSide();else{drawPan(0);drawPan(1)}
+  // коромысло
+  g.save();g.translate(PIV.x,PIV.y);g.rotate(ang);ink(YEL,function(){rr(-ARM-12,-9,2*ARM+24,18,9)});g.restore();
+  ink(PAPER,function(){g.beginPath();g.arc(PIV.x,PIV.y,14,0,7)});
+  // стрелка-указатель
+  g.save();g.translate(PIV.x,PIV.y);g.rotate(ang);g.strokeStyle=INK;g.lineWidth=4;g.beginPath();g.moveTo(0,0);g.lineTo(0,-62);g.stroke();g.restore();
+  g.strokeStyle=INK;g.lineWidth=2;g.beginPath();g.arc(PIV.x,PIV.y,74,-Math.PI/2-.3,-Math.PI/2+.3);g.stroke();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+MQ.menu({
+  title:{ru:'Весы',en:'Balance Scales'},
+  intro:{ru:'Весы всегда честные. Снимай с обеих чаш одно и то же, пока мешочек x не останется один, и узнаешь, сколько он весит.',en:'These scales never lie. Take the same off both pans until one x bag is left alone, and you will know what it weighs.'},
+  original:{id:'scale',ru:'Уравнения на весах',en:'Equations on scales',hint:{ru:'3x + 5 = 20',en:'3x + 5 = 20'}},
+  play:{ru:'Взвешивать',en:'Start weighing'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="vesy"><\/script>')</script>
+</body>
+</html>
