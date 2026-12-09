@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pick the Teams</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:manipulation}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#ov{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;pointer-events:none}
+#ov>*{pointer-events:auto}
+.card{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,0deg));min-width:150px;max-width:262px;padding:8px 14px 10px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:var(--r);box-shadow:4px 5px 0 var(--ink);font:400 28px/1.1 var(--display);cursor:grab;touch-action:none;transition:transform .2s var(--ease-pop),background .15s;text-align:center}
+.card.long{font-size:21px}
+.card.sel{background:var(--yellow);transform:translate(-50%,-50%) translateY(-8px)}
+.card.done{visibility:hidden}
+.card.shake{animation:sh .4s}
+@keyframes sh{20%,60%{margin-left:-10px}40%,80%{margin-left:10px}}
+.card small{display:block;font:800 12px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.flag{position:absolute;transform:translate(0,-50%);width:170px;height:74px;display:grid;place-items:center;border:3px solid var(--ink);border-radius:4px 16px 16px 4px;font:400 30px/1 var(--display);color:var(--ink);cursor:pointer;box-shadow:4px 4px 0 var(--ink);padding:0 8px}
+.flag.armed{outline:4px dashed var(--ink);outline-offset:5px}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(26px,4.6vh,48px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop);z-index:2}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#dots{display:flex;gap:4px}#dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--paper)}#dots i.on{background:var(--yellow);border-color:var(--yellow)}#dots i.miss{background:var(--paper);opacity:.55}
+#ctrl{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:12px;white-space:nowrap}
+#ctrl:empty{display:none}
+#ctrl .mq-btn{min-width:200px}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));font:600 14px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 10px;max-width:min(250px,20vw);pointer-events:none}
+#tip:empty{display:none}
+@media (max-width:1180px){#tip{display:none}}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="teams"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c"></canvas>
+  <div id="ov"></div>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblDots"></span><span id="dots"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="ctrl"></div>
+  <div id="tip"></div>
+</div>
+<script>
+/* Pick the Teams. Урок «Деление с остатком»: игроки выбегают из туннеля. Жми «Новая команда», пока
+   хватает на целую команду, остальных отправь на скамейку. Ошибка: команда из неполного состава или
+   скамейка, когда хватает ещё на команду. С уровня «средний» бывают микроавтобусы: там остаток тоже
+   едет, значит автобусов на один больше. Другие темы: 4 игрока с примерами, 5 флагов с ответами,
+   отправь каждого под его флаг. */
+(function(){
+var T=MQ.t,G=MQ.Gen,VW=1280,VH=720,$=function(id){return document.getElementById(id)};
+var cv=$('c'),g=cv.getContext('2d'),ov=$('ov'),sign=$('sign'),ctrl=$('ctrl');
+var sc=1,ox=0,oy=0,dpr=1;
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',GREEN='#00A95C',RED='#FF665E',PAPER='#F2EFE6',GREY='#D8D2C2';
+var TEAMC=[PINK,BLUE,YEL,GREEN,RED];
+cv.setAttribute('aria-label',T('Футбольное поле: игроки делятся на команды','Football pitch: players split into teams'));
+$('lblScore').textContent=T('Очки','Score');
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2;ov.style.transform='translate('+ox+'px,'+oy+'px) scale('+sc+')'}
+addEventListener('resize',resize);resize();
+function showSign(h){sign.classList.add('swap');setTimeout(function(){sign.innerHTML=h;sign.style.fontSize=sign.textContent.length>20?'clamp(20px,3.6vh,34px)':'';sign.classList.remove('swap')},120)}
+function plural(n,a,b,c){var m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<10||h>=20)?b:c}
+function btn(text,cls,fn){var b=document.createElement('button');b.type='button';b.className='mq-btn '+cls;b.textContent=text;b.onclick=fn;ctrl.appendChild(b);return b}
+
+// ---------- состояние ----------
+var topic='rem',level=0,over=true,busy=false,score=0,correct=0,marks=[],N=8;
+var pls=[],plays=[],pi=0,cur=null,used=0,teams=[],seated=0,firstTry=true;
+var probs=[],group=[],flags=[],cards=[],sel=-1,matched=0,drag=null,mx=0,my=0;
+
+// ---------- деление с остатком ----------
+var TUN={x:40,y:150,w:250,h:440};
+function tunnelPos(i,o){var c=5-(i%6),r=Math.floor(i/6);o.x=TUN.x+30+c*38;o.y=TUN.y+44+r*40;return o}
+function hoopPos(i,o){o.x=412+(i%5)*184;o.y=206+Math.floor(i/5)*106;return o}
+var H={x:0,y:0};
+function seat(i,j,k,o){hoopPos(i,H);var two=k>4,m=two?Math.ceil(k/2):k,row=two&&j>=m?1:0,cnt=row?k-m:m,col=row?j-m:j;o.x=H.x+(col-(cnt-1)/2)*28;o.y=H.y+(two?(row?16:-12):4);return o}
+function makePlays(l){
+  var out=[],R=G.R,tries=0;
+  while(out.length<N&&tries++<800){
+    var k=l===0?R(2,5):l===1?R(3,7):R(4,9),n=l===0?R(7,20):l===1?R(14,40):R(25,60);
+    if(n<k+2||Math.ceil(n/k)>15||out.some(function(o){return o.n===n&&o.k===k}))continue;
+    out.push({n:n,k:k,bus:0});
+  }
+  out.sort(function(a,b){return (a.n/a.k+a.k*.6)-(b.n/b.k+b.k*.6)});
+  if(!out.some(function(o){return o.n%o.k===0})){var o=out[1];o.n=o.k*Math.max(2,Math.floor(o.n/o.k))}
+  if(l>0)[3,7].forEach(function(i){var o=out[i];o.bus=1;if(o.n%o.k===0)o.n--});
+  return out;
+}
+function eqText(c){var q=Math.floor(c.n/c.k),r=c.n%c.k;return T(c.n+' : '+c.k+' = '+q+(r?' (ост. '+r+')':''),c.n+' ÷ '+c.k+' = '+q+(r?' r '+r:''))}
+function busWord(n){return T(n+' '+plural(n,'автобус','автобуса','автобусов'),n+' '+(n===1?'minibus':'minibuses'))}
+function startPlay(){
+  cur=plays[pi];used=0;seated=0;teams=[];firstTry=true;busy=false;pls=[];
+  for(var i=0;i<cur.n;i++){var p={x:0,y:0,tx:0,ty:0,col:GREY,wait:0,mv:0,i:i};tunnelPos(i,p);p.tx=p.x;p.ty=p.y;pls.push(p)}
+  showSign(cur.bus?T('Детей: '+cur.n+'. Мест в автобусе: '+cur.k,cur.n+' kids, '+cur.k+' seats per minibus'):T('Игроков: '+cur.n+'. В команде: '+cur.k,cur.n+' players, '+cur.k+' per team'));
+  ctrl.innerHTML='';
+  btn(cur.bus?T('Заполнить автобус','Fill a minibus'):T('Новая команда','New team'),'pink',actTeam);
+  btn(cur.bus?T('Все сели, едем!','All aboard, go!'):T('Остальных на скамейку','Rest to the bench'),'yellow',actBench);
+  $('tip').textContent=cur.bus?T('Клавиши: T или пробел = автобус, Enter = едем','Keys: T or Space = fill a minibus, Enter = go'):T('Клавиши: T или пробел = команда, B или Enter = скамейка','Keys: T or Space = new team, B or Enter = bench');
+}
+function canAct(){return topic==='rem'&&cur&&!busy&&!over&&!MQ.paused}
+function err(ans,ex){firstTry=false;busy=true;MQ.bad(ox+780*sc,oy+330*sc,{answer:ans,explain:ex,ms:4200});setTimeout(function(){busy=false},700)}
+function form(c){
+  var ti=teams.length,team=[];busy=true;
+  for(var j=0;j<c;j++){var p=pls[used+j];seat(ti,j,cur.k,p.tg||(p.tg={x:0,y:0}));p.tx=p.tg.x;p.ty=p.tg.y;p.wait=j*.05;p.col=TEAMC[ti%5];team.push(p)}
+  teams.push(team);used+=c;seated+=c;MQ.sfx('whoosh');
+  setTimeout(function(){busy=false},320);
+}
+function actTeam(){
+  if(!canAct())return;var rem=cur.n-used,k=cur.k;
+  if(cur.bus){
+    if(rem===0)return err(T('Можно ехать','Time to go'),T('Все '+cur.n+' уже в автобусах. Новый автобус поедет пустым. '+eqText(cur)+', значит нужно '+busWord(teams.length)+'.','All '+cur.n+' kids are already on board. Another minibus would go empty. '+eqText(cur)+', so you need '+busWord(teams.length)+'.'));
+    return form(Math.min(k,rem));
+  }
+  if(rem<k)return err(T('На скамейку','To the bench'),T('Осталось '+rem+', а в команде нужно '+k+'. '+rem+' < '+k+', на целую команду не хватает. '+eqText(cur)+'.',rem+' left, but a team needs '+k+'. '+rem+' is less than '+k+', so there are not enough for a full team. '+eqText(cur)+'.'));
+  form(k);
+}
+function actBench(){
+  if(!canAct())return;var rem=cur.n-used,k=cur.k,q=Math.floor(cur.n/k),r=cur.n%k,need=q+(r?1:0);
+  if(cur.bus){
+    if(rem>0)return err(T('Ещё автобус','One more minibus'),T('Ещё ждут: '+rem+'. Им тоже нужен автобус, пусть и неполный. '+eqText(cur)+', значит нужно '+busWord(need)+'.',rem+' still waiting. They need a minibus too, even if it is not full. '+eqText(cur)+', so you need '+busWord(need)+'.'));
+    return win();
+  }
+  if(rem>=k)return err(T('Ещё команда','One more team'),T(teams.length+' × '+k+' = '+used+', '+cur.n+' − '+used+' = '+rem+'. '+rem+' ≥ '+k+', хватит ещё на команду.',teams.length+' × '+k+' = '+used+', '+cur.n+' − '+used+' = '+rem+'. '+rem+' is at least '+k+', so that makes another team.'));
+  for(var j=0;j<rem;j++){var p=pls[used+j];p.tx=420+j*56;p.ty=548;p.wait=j*.06;p.col=GREY}
+  used=cur.n;MQ.sfx('thud');win();
+}
+function win(){
+  busy=true;var q=Math.floor(cur.n/cur.k),r=cur.n%cur.k;
+  marks[pi]=firstTry?'on':'miss';if(firstTry)correct++;drawMarks();
+  var pt=MQ.good(ox+780*sc,oy+300*sc,{points:firstTry?10:5});score+=pt.points;$('score').textContent=score;MQ.hitstop(60);
+  showSign(eqText(cur)+(cur.bus?(r?' → ':', ')+busWord(q+(r?1:0)):''));
+  ctrl.innerHTML='';
+  setTimeout(function(){pi++;if(pi>=N)finish();else startPlay()},2100);
+}
+
+// ---------- остальные темы: игроки и флаги ----------
+var ask=function(q){return q.indexOf('?')>=0?q:q.indexOf('=')>=0?q+',  x = ?':q+' = ?'};
+function hard(p){return p.q.length+Math.log10(Math.abs(G.parse(p.ans))+1)*3}
+function makeProbs(){var out=[];for(var i=0;i<12;i++)out.push(MQ.make(topic,level));out.sort(function(a,b){return hard(a)-hard(b)});
+  for(var s=0;s<12;s+=4)for(var j=s;j<s+4;j++){var tries=0;while(tries++<40&&out.slice(s,j).some(function(o){return G.check(o,out[j].ans)}))out[j]=MQ.make(topic,level)}
+  return out}
+var CARDX=[220,500,780,1060],CARDY=410,FLAGX=[120,345,570,795,1020],FLAGY=214;
+function startGroup(){
+  group=probs.slice(pi*4,pi*4+4);matched=0;sel=-1;busy=false;
+  var dis=null;group.forEach(function(p){(p.choices||[]).forEach(function(c){if(dis==null&&!group.some(function(o){return G.check(o,c)}))dis=c})});
+  if(dis==null)dis=String(G.parse(group[0].ans)+1);
+  flags=G.shuffle(group.map(function(p){return p.ans}).concat([dis])).map(function(a,i){return {ans:a,col:TEAMC[i],x:FLAGX[i]}});
+  pls=group.map(function(p,i){return {x:CARDX[i],y:CARDY+96,tx:CARDX[i],ty:CARDY+96,col:GREY,wait:0,mv:0,i:i,big:1}});
+  ov.innerHTML='';cards=[];
+  flags.forEach(function(f,i){var b=document.createElement('button');b.type='button';b.className='flag';b.dataset.i=i;b.style.left=f.x+'px';b.style.top=FLAGY+'px';b.style.background=f.col;b.style.color=f.col===BLUE?PAPER:INK;
+    b.innerHTML=MQ.fmt(f.ans);b.setAttribute('aria-label',T('Флаг ','Flag ')+(i+1)+': '+f.ans);b.onclick=function(){if(sel>=0)match(sel,i);else MQ.sfx('tick')};ov.appendChild(b);f.el=b});
+  group.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.className='card'+(p.q.length>12?' long':'');b.style.left=CARDX[i]+'px';b.style.top=CARDY+'px';b.style.setProperty('--rot',((i%2?1:-1)*1.5)+'deg');
+    var eq=p.q.indexOf('=')>=0&&p.q.indexOf('?')<0;b.className+=eq&&p.q.length>14?' long':'';
+    b.innerHTML='<small>'+T('Игрок ','Player ')+(i+1)+(eq?' · x = ?':'')+'</small>'+MQ.fmt(eq?p.q:ask(p.q));b.setAttribute('aria-label',T('Игрок ','Player ')+(i+1)+': '+ask(p.q));
+    b.addEventListener('pointerdown',function(e){if(p.done||busy||over||MQ.paused)return;pick(i);drag={i:i};var m=toLogical(e);mx=m.x;my=m.y});
+    b.onclick=function(){if(!p.done)pick(i)};ov.appendChild(b);cards.push(b)});
+  showSign(T('Розыгрыш '+(pi+1)+' из 3','Play '+(pi+1)+' of 3'));
+  ctrl.innerHTML='';
+  $('tip').textContent=T('Клавиши: 1-4 выбрать игрока, потом 1-5 флаг','Keys: 1-4 picks a player, then 1-5 picks a flag');
+}
+function pick(i){sel=i;MQ.sfx('tick');cards.forEach(function(c,j){c.classList.toggle('sel',j===i)});flags.forEach(function(f){f.el.classList.add('armed')})}
+function unpick(){sel=-1;cards.forEach(function(c){c.classList.remove('sel')});flags.forEach(function(f){f.el.classList.remove('armed')})}
+function match(ci,fi){
+  if(busy||over||MQ.paused)return;var p=group[ci],f=flags[fi];if(!p||p.done||!f)return;
+  var c=cards[ci];unpick();
+  if(G.check(p,f.ans)){
+    p.done=true;c.classList.add('done');matched++;var pl=pls[ci];pl.tx=f.x+40;pl.ty=FLAGY+76;pl.col=f.col;
+    var k=pi*4+ci;marks[k]=p.miss?'miss':'on';if(!p.miss)correct++;drawMarks();
+    var pt=MQ.good(ox+(f.x+85)*sc,oy+FLAGY*sc,{points:p.miss?5:10});score+=pt.points;$('score').textContent=score;
+    if(matched===4){busy=true;MQ.hitstop(60);setTimeout(function(){pi++;if(pi>=3)finish();else startGroup()},1300)}
+  }else{
+    p.miss=true;c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');
+    MQ.bad(ox+CARDX[ci]*sc,oy+(CARDY-40)*sc,{answer:p.ans,explain:p.explain,ms:4200});
+  }
+}
+function toLogical(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+addEventListener('pointermove',function(e){if(drag){var m=toLogical(e);mx=m.x;my=m.y}});
+addEventListener('pointerup',function(e){if(!drag)return;var d=drag;drag=null;var el=document.elementFromPoint(e.clientX,e.clientY),fl=el&&el.closest&&el.closest('.flag');if(fl)match(d.i,+fl.dataset.i)});
+addEventListener('pointercancel',function(){drag=null});
+
+// ---------- раунд ----------
+function drawMarks(){$('dots').innerHTML=Array.from({length:topic==='rem'?N:12},function(_,i){return '<i class="'+(marks[i]||'')+'"></i>'}).join('')}
+function startRound(t,l){
+  topic=t;level=l;pi=0;score=0;correct=0;marks=[];over=false;busy=false;$('score').textContent=0;ov.innerHTML='';ctrl.innerHTML='';
+  $('lblDots').textContent=t==='rem'?T('Розыгрыши','Plays'):T('Игроки','Players');drawMarks();
+  if(t==='rem'){plays=makePlays(l);startPlay()}else{probs=makeProbs();startGroup()}
+}
+function finish(){
+  over=true;busy=false;ctrl.innerHTML='';ov.innerHTML='';$('tip').textContent='';pls=[];cur=null;var total=topic==='rem'?N:12,k=correct/total;
+  MQ.result({correct:correct,total:total,score:score,title:k>=.9?T('Лучший тренер','Coach of the year'):k>=.6?T('Капитан команды','Team captain'):T('Запасной игрок','Sub on the bench')});
+}
+
+// ---------- ввод ----------
+cv.addEventListener('pointerdown',function(e){
+  if(topic!=='rem'||!canAct())return;var m=toLogical(e);
+  if(m.x>320&&m.x<1250&&m.y>500&&m.y<610&&!cur.bus)actBench();else if(m.x>310&&m.y>130&&m.y<480)actTeam();
+});
+addEventListener('keydown',function(e){
+  if(over||MQ.paused)return;
+  if(e.key===' '&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  if(topic==='rem'){
+    if(e.repeat)return;var k=e.key.toLowerCase();
+    if(k===' '||k==='t'||k==='е'||k==='arrowright'){actTeam();e.preventDefault()}
+    else if(k==='enter'||k==='b'||k==='и'||k==='arrowdown'){actBench();e.preventDefault()}
+  }else{
+    if(e.key==='Escape'){unpick();return}
+    if(/^[1-5]$/.test(e.key)){var n=+e.key-1;if(sel<0){if(n<4&&!group[n].done)pick(n)}else match(sel,n)}
+  }
+});
+MQ.autoplay=function(){
+  if(over||busy||MQ.paused)return;
+  if(topic==='rem'){if(!cur)return;var rem=cur.n-used;if(cur.bus)(rem>0?actTeam:actBench)();else(rem>=cur.k?actTeam:actBench)();return}
+  var ci=group.findIndex(function(p){return !p.done});if(ci<0)return;var fi=flags.findIndex(function(f){return G.check(group[ci],f.ans)});if(fi>=0)match(ci,fi);
+};
+
+// ---------- рисование: ризограф ----------
+var dots=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.2)';x.beginPath();x.arc(4,4,1.5,0,7);x.fill();return c})(),dotPat=null;
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function fig(p,s,t){
+  var b=p.mv?Math.abs(Math.sin(t/80+p.i))*5:0;g.save();g.translate(p.x,p.y-b);g.scale(s,s);
+  g.fillStyle=PAPER;rr(-11,-6,22,24,7);g.fill();g.globalCompositeOperation='multiply';g.fillStyle=p.col;g.fill();
+  g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=2.5;rr(-11,-6,22,24,7);g.stroke();
+  g.fillStyle=PAPER;g.beginPath();g.arc(0,-14,8,0,6.283);g.fill();g.stroke();g.restore();
+}
+function label(s,x,y,size,align,col){g.font=size+'px "Dela Gothic One"';g.textAlign=align||'center';g.textBaseline='middle';g.fillStyle=col||INK;g.fillText(s,x,y)}
+function hoop(i,bus){
+  hoopPos(i,H);var col=TEAMC[i%5];g.save();
+  if(bus){g.fillStyle=PAPER;rr(H.x-84,H.y-40,168,82,14);g.fill();g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.fill();g.globalCompositeOperation='source-over';g.strokeStyle=INK;g.lineWidth=3;rr(H.x-84,H.y-40,168,82,14);g.stroke();
+    g.fillStyle=INK;g.beginPath();g.arc(H.x-52,H.y+44,11,0,6.283);g.arc(H.x+52,H.y+44,11,0,6.283);g.fill();g.fillStyle=PAPER;g.fillRect(H.x+62,H.y-30,16,22);g.strokeRect(H.x+62,H.y-30,16,22)}
+  else{g.fillStyle=PAPER;g.beginPath();g.ellipse(H.x,H.y+2,82,46,0,0,6.283);g.fill();g.globalCompositeOperation='multiply';g.fillStyle=col;g.globalAlpha=.3;g.fill();g.globalAlpha=1;g.globalCompositeOperation='source-over';
+    g.strokeStyle=INK;g.lineWidth=3;g.setLineDash([9,6]);g.beginPath();g.ellipse(H.x,H.y+2,82,46,0,0,6.283);g.stroke();g.setLineDash([])}
+  g.fillStyle=INK;g.beginPath();g.arc(H.x-76,H.y-34,14,0,6.283);g.fill();label(String(i+1),H.x-76,H.y-33,15,'center',PAPER);g.restore();
+}
+var last=0;
+function frame(t){
+  var dt=Math.min(50,t-(last||t))/1000;last=t;
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  // поле: зелёная краска полосами + растр
+  g.save();g.globalCompositeOperation='multiply';g.fillStyle='rgba(0,169,92,.30)';g.fillRect(20,130,1240,480);g.fillStyle='rgba(0,169,92,.12)';for(var sx=20;sx<1260;sx+=160)g.fillRect(sx,130,80,480);g.restore();
+  if(!dotPat)dotPat=g.createPattern(dots,'repeat');g.fillStyle=dotPat;g.fillRect(20,130,1240,480);
+  g.strokeStyle='rgba(242,239,230,.95)';g.lineWidth=4;g.strokeRect(34,144,1212,452);g.beginPath();g.moveTo(780,144);g.lineTo(780,596);g.stroke();g.beginPath();g.arc(780,370,70,0,6.283);g.stroke();
+  g.strokeStyle=INK;g.lineWidth=3;g.strokeRect(20,130,1240,480);
+  if(topic==='rem'&&cur){
+    // туннель
+    g.fillStyle='#CFE0E8';g.fillRect(TUN.x,TUN.y,TUN.w,TUN.h);g.fillStyle=dotPat;g.fillRect(TUN.x,TUN.y,TUN.w,TUN.h);g.strokeStyle=INK;g.lineWidth=5;g.strokeRect(TUN.x,TUN.y,TUN.w,TUN.h);
+    g.fillStyle=INK;g.fillRect(TUN.x-8,TUN.y-26,TUN.w+16,26);label(T('ТУННЕЛЬ','TUNNEL'),TUN.x+TUN.w/2,TUN.y-12,16,'center',YEL);
+    for(var i=0;i<teams.length;i++)hoop(i,cur.bus);
+    if(!cur.bus){g.fillStyle=INK;g.fillRect(380,566,560,12);g.fillRect(398,578,10,24);g.fillRect(912,578,10,24);g.fillStyle=PAPER;g.fillRect(380,556,560,12);g.save();g.globalCompositeOperation='multiply';g.fillStyle=YEL;g.fillRect(380,556,560,12);g.restore();g.strokeStyle=INK;g.lineWidth=2;g.strokeRect(380,556,560,12);
+      label(T('СКАМЕЙКА','BENCH'),960,560,16,'left')}
+  }
+  // игроки
+  for(var j=0;j<pls.length;j++){var p=pls[j];if(p.wait>0&&!MQ.paused){p.wait-=dt;continue}var dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy),st=(p.big?600:720)*dt;
+    if(MQ.paused){}else if(d<=st){p.x=p.tx;p.y=p.ty;p.mv=0}else{p.x+=dx/d*st;p.y+=dy/d*st;p.mv=1}}
+  for(j=0;j<pls.length;j++){p=pls[j];if(p.big)fig(p,p.tx===p.x&&p.ty===p.y&&p.col===GREY?1.7:1.3,t);else fig(p,p.col===GREY&&p.x<TUN.x+TUN.w?.9:.75,t)}
+  if(topic==='rem'&&cur){
+    if(level===2&&used<cur.n){g.fillStyle=INK;g.fillRect(TUN.x+6,TUN.y+6,TUN.w-12,TUN.h-12);g.save();g.beginPath();g.rect(TUN.x+6,TUN.y+6,TUN.w-12,TUN.h-12);g.clip();g.globalCompositeOperation='multiply';g.strokeStyle=YEL;g.lineWidth=10;for(var y0=TUN.y-200;y0<TUN.y+TUN.h;y0+=48){g.beginPath();g.moveTo(TUN.x+6,y0+200);g.lineTo(TUN.x+TUN.w-6,y0);g.stroke()}g.restore();
+      g.fillStyle=INK;g.fillRect(TUN.x+70,TUN.y+170,110,100);label('?',TUN.x+TUN.w/2,TUN.y+222,72,'center',PAPER)}
+    label(cur.bus?T('Автобусов: '+teams.length+'   детей в автобусах: '+seated,'Minibuses: '+teams.length+'   kids on board: '+seated):T('Команд: '+teams.length+'   игроков в командах: '+seated,'Teams: '+teams.length+'   players in teams: '+seated),330,500,22,'left');
+    if(level===0&&used<cur.n){g.fillStyle=PAPER;rr(TUN.x,TUN.y+TUN.h+6,TUN.w,34,8);g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();label(T('В туннеле: ','In the tunnel: ')+(cur.n-used),TUN.x+TUN.w/2,TUN.y+TUN.h+24,18)}
+  }
+  if(topic!=='rem'&&!over&&group.length){
+    for(var f=0;f<flags.length;f++){g.fillStyle=INK;g.fillRect(flags[f].x-8,FLAGY-46,8,170);g.beginPath();g.arc(flags[f].x-4,FLAGY-48,7,0,6.283);g.fill()}
+    if(drag&&sel>=0){g.strokeStyle=INK;g.lineWidth=4;g.setLineDash([10,8]);g.beginPath();g.moveTo(CARDX[sel],CARDY-30);g.lineTo(mx,my);g.stroke();g.setLineDash([])}
+    label(T('Нажми на игрока, потом на флаг с его ответом. Можно перетащить.','Click a player, then the flag with their answer. Or drag them there.'),640,585,20);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+MQ.menu({
+  title:{ru:'Собери команды',en:'Pick the Teams'},
+  intro:{ru:'Тренер делит игроков на команды. Выпускай из туннеля по целой команде, а кому не хватило места, отправляй на скамейку. Сколько вышло команд и сколько запасных?',en:'The coach splits the players into teams. Send out one full team at a time, and whoever is left over goes to the bench. How many teams, and how many on the bench?'},
+  original:{id:'rem',ru:'Деление с остатком',en:'Division with remainder',hint:{ru:'23 : 5 = 4 (ост. 3)',en:'23 ÷ 5 = 4 r 3'}},
+  play:{ru:'Свисток',en:'Kick off'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="teams"><\/script>')</script>
+</body>
+</html>

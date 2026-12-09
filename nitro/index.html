@@ -1,25 +1,51 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Nitro Ten</title>
-<script src="../kit.js?v=1" data-pause></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Exo+2:wght@700&display=swap" rel="stylesheet">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nitro Ten</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#04050c;color:#eaf6ff;font:700 22px/1.15 "Exo 2",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
-canvas{position:fixed;inset:0;display:block}
-#hud{position:fixed;inset:0;pointer-events:none}
-#eq{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 28px;font:900 clamp(34px,7vw,60px) Orbitron,sans-serif;white-space:nowrap;background:linear-gradient(#0a1020d9,#0a102088);border-bottom:3px solid #27e4ff;box-shadow:0 0 26px #27e4ff66;border-radius:6px}
-#eq i{font-style:normal;color:#27e4ff;text-shadow:0 0 14px #27e4ff}#eq b{color:#ffc62e;text-shadow:0 0 14px #ffc62e}
-#say{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#0a1020cc;border:1px solid #27e4ff55;border-radius:8px;padding:8px 18px;font-size:clamp(19px,3.2vw,26px);white-space:nowrap;max-width:96vw;text-align:center}
-#stars{position:absolute;top:16px;left:16px;font:900 24px Orbitron,sans-serif;color:#ffc62e;text-shadow:0 0 10px #ffc62e}
-#snd{position:absolute;top:14px;right:14px;pointer-events:auto;border:1px solid #ffffff44;background:#0a1020aa;border-radius:6px;padding:7px 11px;font:inherit;font-size:16px;color:inherit;cursor:pointer}
-#next{position:absolute;bottom:66px;left:50%;transform:translateX(-50%);pointer-events:auto;border:0;border-radius:6px;background:linear-gradient(#ff5a1f,#e0102e);color:#fff;font:900 clamp(22px,3.6vw,30px) Orbitron,sans-serif;padding:13px 40px;box-shadow:0 0 28px #ff3a1f99;cursor:pointer}
-#ov{position:fixed;inset:0;display:grid;place-items:center;background:#04050caa;padding:16px;z-index:5}
-#box{background:#0a1020ee;border-top:4px solid #27e4ff;border-radius:8px;padding:22px 30px;text-align:center;max-width:540px;box-shadow:0 0 50px #27e4ff44}
-#box h1{margin:0 0 8px;font:900 clamp(38px,8vw,60px) Orbitron,sans-serif;background:linear-gradient(90deg,#27e4ff,#ff2bd6);-webkit-background-clip:text;background-clip:text;color:transparent}
-#box p{margin:6px 0;font-size:23px}#box small{display:block;margin-top:12px;font-size:13px;opacity:.6}
-#act{margin-top:12px;border:0;border-radius:6px;background:linear-gradient(#ff5a1f,#e0102e);color:#fff;font:900 28px Orbitron,sans-serif;padding:12px 44px;box-shadow:0 0 28px #ff3a1f99;cursor:pointer}#act:disabled{background:#2a3350;box-shadow:none;color:#8b97b5}
-[hidden]{display:none!important}
-</style></head><body>
-<div id="hud"><div id="stars"></div><button id="snd" type="button">Sound on</button><div id="eq"></div><div id="say"></div><button id="next" type="button" hidden>Show me</button></div>
-<div id="ov"><div id="box"><h1>NITRO TEN</h1><p>Fill the tank with exactly 10.</p><p>Tap a gap to cut the blue nitro row.</p><button id="act" type="button" disabled>Loading…</button><small>Car model by vicent091036</small></div></div>
-<script type="module" src="game.js?v=4"></script>
-</body></html>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;-webkit-user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#sign{position:absolute;left:50%;top:max(54px,7vh);transform:translateX(-50%) rotate(-1.5deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:8px 22px 10px;font:400 clamp(30px,5.6vh,56px)/1.05 var(--display);text-shadow:var(--misreg);white-space:nowrap;pointer-events:none;transition:transform .25s var(--ease-pop)}
+#sign:empty{display:none}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.86)}
+#sign i{font-style:normal;color:var(--blue)}#sign u{text-decoration:none;color:var(--pink);text-shadow:.05em .035em 0 var(--ink)}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#track{position:relative;width:150px;height:22px}
+#track:before{content:"";position:absolute;left:0;right:0;top:10px;border-top:2px dashed rgba(242,239,230,.45)}
+#track .flag{position:absolute;right:-4px;top:1px;width:12px;height:20px;background:repeating-conic-gradient(var(--paper) 0 25%,var(--ink) 0 50%) 0 0/6px 6px;border:1px solid var(--paper)}
+#track i{position:absolute;top:3px;width:20px;height:12px;border-radius:4px 7px 3px 3px;transition:left .8s var(--ease-out);margin-left:-10px}
+#track .you{background:var(--pink);top:0}#track .riv{background:var(--yellow);top:10px}
+#tank{position:absolute;pointer-events:none;font:600 16px/1 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:5px 10px;white-space:nowrap;transform:translate(-50%,0)}
+#tank b{font:400 22px/1 var(--display)}
+#tank:empty{display:none}
+.tick{position:absolute;pointer-events:none;transform:translate(-50%,0);font:400 22px/1 var(--display);color:var(--ink);text-shadow:var(--misreg);white-space:nowrap}
+.tick .mq-frac{font-size:.8em}
+#val{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--yellow);border:3px solid var(--ink);border-radius:var(--r);padding:4px 10px;font:400 26px/1 var(--display);white-space:nowrap;box-shadow:4px 4px 0 var(--ink);display:none}
+#tip{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .4s;font:600 15px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:6px 12px;pointer-events:none;white-space:nowrap}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="nitro"></script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c" aria-label="Race car and a row of nitro cells"></canvas>
+  <div id="labels"></div>
+  <div id="tank"></div>
+  <div id="val"></div>
+  <div id="sign" aria-live="polite"></div>
+  <div id="hud"><div class="box"><span id="lblRace"></span><div id="track"><span class="flag"></span><i class="riv"></i><i class="you"></i></div></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+  <div id="tip"></div>
+</div>
+<script type="module" src="game.js"></script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="nitro"><\/script>')</script>
+</body>
+</html>
