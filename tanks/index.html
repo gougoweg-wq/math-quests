@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tank Strike</title>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<link rel="stylesheet" href="/games/rts-student-shell.css">')</script>
+<link rel="stylesheet" href="lib/kit.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;pointer-events:none}
+#sign{position:absolute;left:640px;top:74px;transform:translateX(-50%) rotate(-1.2deg);background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);
+  box-shadow:6px 7px 0 var(--ink);padding:6px 24px 9px;text-align:center;white-space:nowrap;transition:transform .25s var(--ease-pop)}
+#sign:empty{display:none}
+#sign small{display:block;font:800 13px/1.3 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#sign b{display:block;font:400 46px/1.12 var(--display);text-shadow:var(--misreg)}
+#sign.boss{box-shadow:6px 7px 0 var(--pink)}
+#sign.swap{transform:translateX(-50%) rotate(2deg) scale(.84)}
+#fire{position:absolute;right:26px;top:630px;pointer-events:auto;min-width:250px}
+#fire kbd{font:800 12px/1 var(--body);border:2px solid currentColor;border-radius:5px;padding:3px 5px;opacity:.7}
+#tip{position:absolute;left:24px;top:646px;max-width:760px;font:600 16px/1.3 var(--body);color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:7px 12px;transition:opacity .4s}
+#hud{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:center;pointer-events:none}
+#hud .box{background:var(--ink);color:var(--paper);border-radius:var(--r);padding:7px 12px;font:800 15px/1 var(--body);display:flex;gap:8px;align-items:center}
+#hud .box b{font:400 22px/1 var(--display);color:var(--yellow)}
+#pips{display:flex;gap:4px;align-items:center}#pips i{width:12px;height:12px;border-radius:3px;border:2px solid var(--paper)}#pips i.boss{width:18px;height:16px}
+#pips i.on{background:var(--pink);border-color:var(--pink)}#pips i.gap{width:6px;border:0}
+</style>
+<script src="lib/gen.js"></script>
+<script src="lib/kit.js" data-game="tanks"></script>
+</head>
+<body>
+<div id="game" data-mq-shake>
+  <canvas id="c" aria-label="Battlefield with a number line"></canvas>
+  <div id="stage">
+    <div id="sign" aria-live="polite"></div>
+    <div id="tip"></div>
+    <button id="fire" class="mq-btn pink big" type="button"></button>
+  </div>
+  <div id="hud"><div class="box"><span id="lblWave"></span><span id="pips"></span></div><div class="box"><span id="lblScore"></span><b id="score">0</b></div></div>
+</div>
+<script>
+/* Tank Strike. Враг прячется в тумане на числовой прямой. Радар даёт пример: ответ = координата врага.
+   Наведи пушку на отметку и стреляй. Промах: снаряд показывает, что x не подходит, враг отвечает выстрелом (минус очки),
+   и его силуэт проступает. Три волны: 3 + 3 + 4 (последний в третьей волне босс). */
+(function(){
+var T=MQ.t, G=MQ.Gen, VW=1280, VH=720, GROUND=560, X0=300, X1=1214, M='−';
+var INK='#1F1D24',BLUE='#0068A8',PINK='#FF48B0',YEL='#FFE800',PAPER='#F2EFE6',PAPER2='#E6E1D3';
+var WAVES=[3,3,4], TOTAL=10;
+var cv=document.getElementById('c'), g=cv.getContext('2d'), stage=document.getElementById('stage'), sign=document.getElementById('sign'),
+    fireBtn=document.getElementById('fire'), tip=document.getElementById('tip');
+var sc=1, ox=0, oy=0, dpr=1;
+cv.setAttribute('aria-label',T('Поле боя с числовой прямой','Battlefield with a number line'));
+document.getElementById('lblWave').textContent=T('Цели','Targets');
+document.getElementById('lblScore').textContent=T('Очки','Score');
+tip.textContent=T('Кликни по отметке, чтобы навести пушку. Клик ещё раз или пробел: огонь. Можно набрать число с клавиатуры.','Click a mark to aim. Click it again or press Space to fire. You can also type the number.');
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;sc=Math.min(innerWidth/VW,innerHeight/VH);ox=(innerWidth-VW*sc)/2;oy=(innerHeight-VH*sc)/2;
+  stage.style.transform='translate('+ox+'px,'+oy+'px) scale('+sc+')';}
+addEventListener('resize',resize);resize();
+
+// ---------- урок: линейные уравнения, ответ от −5 до 12 ----------
+function num(v){return v<0?M+(-v):String(v)}
+function lin(k,s){return (k===1?'':k===-1?M:k<0?M+(-k):k)+'x'+(s?(s>0?' + '+s:' '+M+' '+(-s)):'')}
+function side(A,B){return A?lin(A,B):num(B)}
+function sgn(v){return v<0?' '+M+' '+(-v):' + '+v}
+function lineq(l){
+  var R=G.R;
+  for(var tries=0;tries<200;tries++){
+    var x=R(-5,12),k,a,b,c,d,e,q,A,B,C,D;
+    if(l===0){k=R(0,3);
+      if(k===0){a=R(4,9);b=R(1,a-1);A=a-b;B=0;C=0;D=A*x;q=a+'x '+M+' '+b+'x = '+num(D);}
+      else if(k===1){a=R(2,6);b=R(1,5);c=R(1,9)*(Math.random()<.5?-1:1);A=a+b;B=c;C=0;D=A*x+c;q=a+'x + '+b+'x'+sgn(c)+' = '+num(D);}
+      else if(k===2){b=R(2,15)*(Math.random()<.35?-1:1);A=1;B=b;C=0;D=x+b;q='x'+sgn(b)+' = '+num(D);}
+      else{a=R(2,6);b=R(1,12)*(Math.random()<.3?-1:1);A=a;B=b;C=0;D=a*x+b;q=lin(a,b)+' = '+num(D);}
+    }else if(l===1){k=R(0,2);
+      if(k===0){a=R(2,7);c=R(1,7);if(a===c)continue;b=R(-9,12);A=a;B=b;C=c;D=(a-c)*x+b;q=lin(a,b)+' = '+lin(c,D);}
+      else if(k===1){a=R(2,5);b=R(1,9)*(Math.random()<.5?-1:1);A=a;B=b;C=0;D=a*x+b;q='y = '+lin(a,b)+',  y = '+num(D);}
+      else{a=R(2,6);d=R(1,5);b=R(1,9);A=a;B=-b;C=-d;c=(a+d)*x-b;D=c;q=lin(a,-b)+' = '+num(c)+' '+M+' '+(d===1?'':d)+'x';}
+    }else{k=R(0,4);
+      if(k===0){a=R(2,5);b=R(1,6);c=R(1,a+3);if(c===a)continue;A=a;B=-a*b;C=c;D=(a-c)*x-a*b;q=a+'(x '+M+' '+b+') = '+lin(c,D);}
+      else if(k===1){a=R(2,4);b=R(2,3);c=R(-4,5);if(!c)c=2;A=a*b;B=a*c;C=0;D=a*(b*x+c);q=a+'('+lin(b,c)+') = '+num(D);}
+      else if(k===2){a=R(2,4);b=R(1,7);A=-a;B=a*b;C=0;D=-a*(x-b);q=M+a+'(x '+M+' '+b+') = '+num(D);}
+      else if(k===3){a=R(2,5);b=R(1,4)*(Math.random()<.3?-1:1);c=R(1,4);A=a+c;B=a*b;C=0;D=(a+c)*x+a*b;q=a+'(x'+sgn(b)+') + '+(c===1?'':c)+'x = '+num(D);}
+      else{a=R(3,5);d=R(2,a-1);b=R(1,4);e=R(1,5);c=R(1,9);A=a;B=a*b-c;C=d;D=d*e;
+        if((D-B)%(A-C)!==0)continue;x=(D-B)/(A-C);q=a+'(x + '+b+') '+M+' '+c+' = '+d+'(x + '+e+')';}
+    }
+    if(x<-5||x>12||A===C)continue;
+    if(Math.abs(D)>99||Math.abs(B)>99)continue;
+    var exp=q.indexOf('y =')===0?lin(A,B)+' = '+num(D):side(A,B)+' = '+side(C,D);
+    if(A===1&&C===0)exp='x = '+num(D)+(B>0?' '+M+' '+B:' + '+(-B))+' = '+num(x);
+    var steps=[exp,lin(A-C,0)+' = '+num(D-B),'x = '+num(x)].filter(function(st,i,arr){return st!==q&&arr.indexOf(st)===i});
+    var P={q:q,a:x,ans:num(x),A:A,B:B,C:C,D:D,explain:steps.join('  →  ')};
+    return P;
+  }
+  return {q:'x + 3 = 8',a:5,ans:'5',A:1,B:3,C:0,D:8,explain:'x = 8 '+M+' 3 = 5'};
+}
+
+// рост сложности внутри раунда: из 4 вариантов берём полегче в начале и потяжелее в конце
+function ramp(make,prog,cost){var c=[];for(var q=0;q<4;q++)c.push(make());c.sort(function(a,b){return cost(a)-cost(b)});return c[Math.min(3,Math.floor(prog*4))]}
+function pcost(p){return Math.abs(p.a)+String(p.q).length*1.5}
+// ---------- состояние ----------
+var topic='lineq', level=0, prob=null, ruler={lo:-5,hi:12}, aim=null, hover=null, phase='idle', score=0, correct=0, done=0, firstTry=true,
+    waveIdx=0, inWave=0, enemy=null, shell=null, booms=[], craters=[], smoke=[], fog=[], recoil=0, barrelA=-0.5, player={hit:0}, typed='', typedT=0, over=true;
+function isBoss(){return done===TOTAL-1}
+function tickX(v){return X0+(v-ruler.lo)*(X1-X0)/(ruler.hi-ruler.lo)}
+function tickAt(x){var v=Math.round(ruler.lo+(x-X0)*(ruler.hi-ruler.lo)/(X1-X0));return Math.max(ruler.lo,Math.min(ruler.hi,v))}
+function makeProb(){
+  var prog=done/(TOTAL-1);
+  if(topic==='lineq'){if(isBoss())return lineq(Math.min(2,level+(level<2?1:0)));return ramp(function(){return lineq(level)},prog,function(p){return p.q.length+Math.abs(p.a)+(p.q.indexOf('(')>=0?8:0)})}
+  return ramp(function(){return MQ.make(topic,level,{int:true})},prog,pcost);
+}
+function setRuler(){
+  if(topic==='lineq'){ruler={lo:-5,hi:12};return}
+  var n=12,lo=prob.a-G.R(2,n-2);if(prob.a>=0&&lo<0)lo=0;ruler={lo:lo,hi:lo+n};
+}
+function initFog(){fog=[];for(var i=0;i<22;i++)fog.push({x:X0-62+i*((VW-X0+80)/21)+G.R(-12,12),y:488+G.R(-24,30),r:G.R(44,68),ph:Math.random()*6,push:0});}
+function drawPips(){var h='',k=0;WAVES.forEach(function(n,w){if(w)h+='<i class="gap"></i>';for(var i=0;i<n;i++,k++)h+='<i class="'+(k===TOTAL-1?'boss ':'')+(k<done?'on':'')+'"></i>'});document.getElementById('pips').innerHTML=h}
+function setScore(){document.getElementById('score').textContent=score}
+function fireLabel(){fireBtn.innerHTML=(aim==null?T('Наведи пушку','Aim first'):T('Огонь по ','Fire at ')+num(aim))+' <kbd>'+T('пробел','space')+'</kbd>';fireBtn.disabled=phase!=='aim'||aim==null}
+
+function startRound(t,l){
+  topic=t;level=l;score=0;correct=0;done=0;waveIdx=0;inWave=0;over=false;booms=[];smoke=[];setScore();drawPips();
+  MQ.callout(T('Волна 1','Wave 1'));setTimeout(nextEnemy,700);
+}
+function nextEnemy(){
+  prob=makeProb();firstTry=true;setRuler();aim=null;hover=null;craters=[];typed='';
+  initFog();
+  enemy={v:prob.a,vis:0,ping:0,dead:0,boss:isBoss(),t0:performance.now(),x:VW+120};
+  sign.classList.add('swap');sign.classList.toggle('boss',enemy.boss);
+  setTimeout(function(){
+    var lbl=topic==='lineq'?T('Радар: враг в точке x, где','Radar: the enemy is at x where'):topic==='eq'?T('Радар: враг в точке x, где','Radar: the enemy is at x where'):T('Радар: враг на отметке','Radar: the enemy is at mark');
+    if(enemy.boss)lbl=T('Босс! ','Boss! ')+lbl;
+    var q=prob.q,size=q.length>26?32:q.length>20?38:46;
+    sign.innerHTML='<small>'+MQ.esc(lbl)+'</small><b style="font-size:'+size+'px">'+MQ.fmt(q)+'</b>';sign.classList.remove('swap');
+  },140);
+  MQ.sfx('whoosh');MQ.shake(3);phase='aim';fireLabel();
+}
+
+// ---------- прицел и выстрел ----------
+function setAim(v){if(phase!=='aim'||over)return;v=Math.max(ruler.lo,Math.min(ruler.hi,v));if(v!==aim){aim=v;MQ.sfx('tick')}fireLabel()}
+function fire(){
+  if(phase!=='aim'||aim==null||over||MQ.paused)return;
+  phase='fly';fireLabel();tip.style.opacity=0;
+  var tx=tickX(aim),mx=MUZ().x,my=MUZ().y,dist=tx-mx,h=170+dist*.16;
+  shell={x0:mx,y0:my,tx:tx,ty:GROUND-6,h:h,t0:performance.now(),dur:620+dist*.42,v:aim,trail:[]};
+  recoil=1;MQ.sfx('thud');MQ.shake(4);
+  smoke.push({x:mx+10,y:my,r:16,t0:performance.now(),life:600});
+}
+function MUZ(){var px=110,py=GROUND-48;return {x:px+Math.cos(barrelA)*62,y:py+Math.sin(barrelA)*62}}
+function landed(){
+  var s=shell;shell=null;var x=s.tx,y=GROUND;
+  var hitIt=s.v===prob.a;
+  booms.push({x:x,y:y-10,t0:performance.now(),big:hitIt?(enemy.boss?1.7:1.3):.8});
+  var sx=ox+x*sc,sy=oy+(y-120)*sc;
+  if(hitIt){
+    enemy.vis=1;enemy.dead=performance.now();fog.forEach(function(f){var d=f.x-x;if(Math.abs(d)<190)f.push=d<0?-1:1});
+    MQ.hitstop(enemy.boss?120:70);MQ.shake(enemy.boss?16:10);MQ.sfx('thud');
+    var pts=firstTry?(enemy.boss?20:10):3,r=MQ.good(sx,sy,{points:pts});score+=r.points;if(firstTry)correct++;setScore();
+    done++;drawPips();phase='boom';
+    setTimeout(afterKill,enemy.boss?1500:1150);
+  }else{
+    craters.push({v:s.v,x:x});MQ.shake(5);
+    var ex=prob.explain;
+    if(prob.A!=null){var L=prob.A*s.v+prob.B,R=prob.C*s.v+prob.D;ex='x = '+num(s.v)+': '+num(L)+' ≠ '+num(R)+'.  '+prob.explain}
+    MQ.bad(sx,sy,{answer:(topic==='lineq'||topic==='eq'?'x = ':'')+prob.ans,explain:ex,ms:3400});
+    firstTry=false;phase='return';
+    setTimeout(enemyFires,650);
+  }
+}
+function enemyFires(){ // враг отвечает: снаряд из тумана, видно откуда
+  if(over)return;enemy.ping=performance.now();
+  var x=tickX(prob.a);smoke.push({x:x-30,y:GROUND-40,r:20,t0:performance.now(),life:700});MQ.sfx('thud');
+  shell={x0:x-40,y0:GROUND-44,tx:110,ty:GROUND-30,h:150,t0:performance.now(),dur:760,enemy:true,trail:[]};
+}
+function playerHit(){
+  shell=null;booms.push({x:110,y:GROUND-36,t0:performance.now(),big:.7});player.hit=performance.now();MQ.shake(12);MQ.sfx('bad');
+  var lost=Math.min(score,5);score-=lost;setScore();if(lost)MQ.float(ox+150*sc,oy+(GROUND-140)*sc,M+lost,true);
+  setTimeout(function(){if(over)return;phase='aim';aim=null;fireLabel()},450);
+}
+function afterKill(){
+  if(over)return;inWave++;
+  if(done>=TOTAL){over=true;phase='idle';MQ.result({correct:correct,total:TOTAL,score:score,title:T('Все волны отбиты','All waves repelled')});return}
+  if(inWave>=WAVES[waveIdx]){waveIdx++;inWave=0;MQ.callout(waveIdx===2?T('Волна 3: босс!','Wave 3: boss!'):T('Волна ','Wave ')+(waveIdx+1));MQ.sfx('combo');setTimeout(nextEnemy,900)}
+  else nextEnemy();
+}
+
+// ---------- ввод ----------
+function toLogical(e){return {x:(e.clientX-ox)/sc,y:(e.clientY-oy)/sc}}
+var dragging=false;
+cv.addEventListener('pointerdown',function(e){
+  if(phase!=='aim'||over)return;var m=toLogical(e);if(m.y<200||m.y>640||m.x<X0-50)return;
+  var v=tickAt(m.x);if(v===aim&&Math.abs(tickX(v)-m.x)<50){fire();return}
+  setAim(v);dragging=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}
+});
+cv.addEventListener('pointermove',function(e){var m=toLogical(e);hover=(m.y>200&&m.y<640&&m.x>X0-50)?tickAt(m.x):null;if(dragging)setAim(tickAt(m.x))});
+cv.addEventListener('pointerup',function(){dragging=false});
+cv.addEventListener('pointerleave',function(){hover=null});
+fireBtn.addEventListener('click',function(e){e.stopPropagation();fire()});
+addEventListener('keydown',function(e){
+  if(over||phase!=='aim')return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){setAim(aim==null?Math.round((ruler.lo+ruler.hi)/2):aim+(e.key==='ArrowRight'?1:-1));e.preventDefault();return}
+  if(e.key===' '||e.key==='Enter'){if(aim==null)setAim(Math.round((ruler.lo+ruler.hi)/2));else fire();e.preventDefault();return}
+  if(/^[0-9]$/.test(e.key)||e.key==='-'||e.key==='−'){var now=performance.now();if(now-typedT>1200)typed='';typedT=now;typed+=e.key==='−'?'-':e.key;
+    var v=parseInt(typed,10);if(!isNaN(v)&&v>=ruler.lo&&v<=ruler.hi)setAim(v);e.preventDefault()}
+});
+MQ.autoplay=function(){if(phase!=='aim'||over)return;if(aim!==prob.a)setAim(prob.a);else fire()};
+
+// ---------- рисование ----------
+var dots=(function(){var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.fillStyle='rgba(31,29,36,.26)';x.beginPath();x.arc(4,4,1.6,0,7);x.fill();return c})(),dotPat=null;
+var pdots=(function(){var c=document.createElement('canvas');c.width=c.height=7;var x=c.getContext('2d');x.fillStyle='rgba(255,72,176,.5)';x.beginPath();x.arc(3.5,3.5,1.5,0,7);x.fill();return c})(),pPat=null;
+var bdots=(function(){var c=document.createElement('canvas');c.width=c.height=7;var x=c.getContext('2d');x.fillStyle='rgba(0,104,168,.55)';x.beginPath();x.arc(3.5,3.5,1.7,0,7);x.fill();return c})(),bPat=null;
+function mul(fn){g.save();g.globalCompositeOperation='multiply';fn();g.restore()}
+function hills(y0,amp,f,ph,col,pat){g.beginPath();g.moveTo(0,GROUND);for(var x=0;x<=VW;x+=20)g.lineTo(x,y0-Math.sin(x*f+ph)*amp-Math.sin(x*f*2.3+ph*2)*amp*.4);g.lineTo(VW,GROUND);g.closePath();
+  mul(function(){g.fillStyle=col;g.fill();if(pat){g.fillStyle=pat;g.fill()}});g.strokeStyle=INK;g.lineWidth=3;g.stroke()}
+function tank(x,y,s,dir,col,ang,opt){
+  opt=opt||{};g.save();g.translate(x,y);g.scale(s*dir,s);g.lineJoin='round';
+  if(opt.ghost){g.setLineDash([8,6]);g.strokeStyle=PINK;g.lineWidth=4;g.beginPath();g.roundRect(-46,-20,92,20,10);g.moveTo(-38,-20);g.lineTo(-30,-38);g.lineTo(30,-38);g.lineTo(40,-20);g.moveTo(-16,-38);g.arc(0,-38,16,Math.PI,0);g.stroke();g.restore();return}
+  // гусеница
+  g.fillStyle=INK;g.beginPath();g.roundRect(-46,-20,92,22,11);g.fill();
+  g.fillStyle=PAPER2;for(var i=-3;i<=3;i++){g.beginPath();g.arc(i*12.5,-9,5,0,7);g.fill()}
+  // корпус: две краски внахлёст
+  var hull=new Path2D();hull.moveTo(-40,-20);hull.lineTo(-32,-38);hull.lineTo(34,-38);hull.lineTo(44,-20);hull.closePath();
+  var tur=new Path2D();tur.moveTo(-18,-38);tur.arc(0,-38,18,Math.PI,0);tur.closePath();
+  mul(function(){g.fillStyle=col[0];g.fill(hull);g.fill(tur);g.translate(3,3);g.fillStyle=col[1];g.fill(hull);g.fill(tur)});
+  // ствол
+  g.save();g.translate(0,-44);g.rotate(ang);g.translate(-(opt.recoil||0)*10,0);
+  g.fillStyle=col[0];g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.rect(8,-5,54,10);g.fill();g.stroke();g.fillStyle=INK;g.fillRect(56,-7,10,14);g.restore();
+  g.strokeStyle=INK;g.lineWidth=3;g.stroke(hull);g.stroke(tur);
+  if(opt.star){g.fillStyle=INK;g.beginPath();for(var k=0;k<10;k++){var a=k*Math.PI/5-Math.PI/2,r=k%2?3:7;g.lineTo(6+Math.cos(a)*r,-28+Math.sin(a)*r)}g.fill()}
+  g.restore();
+}
+var PINES=[60,92,410,446,700,1010,1046,1190];
+function cloud(x,y,s){g.save();g.translate(x,y);g.scale(s,s);var c=new Path2D();c.arc(0,0,34,0,7);c.moveTo(70,10);c.arc(42,10,28,0,7);c.moveTo(-16,14);c.arc(-42,14,24,0,7);c.moveTo(80,26);c.ellipse(0,26,80,14,0,0,7);
+  g.strokeStyle=INK;g.lineWidth=6;g.stroke(c);g.fillStyle=PAPER;g.fill(c);mul(function(){g.fillStyle=pPat;g.translate(5,7);g.fill(c)});g.restore()}
+function radar(x,y,t){g.save();g.translate(x,y);g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(-14,0);g.lineTo(0,-70);g.lineTo(14,0);g.moveTo(-8,-30);g.lineTo(8,-30);g.stroke();
+  g.translate(0,-78);g.scale(Math.cos(t/500),1);mul(function(){g.fillStyle=PINK;g.beginPath();g.ellipse(0,0,24,14,0,0,7);g.fill()});g.beginPath();g.ellipse(0,0,24,14,0,0,7);g.stroke();
+  g.beginPath();g.moveTo(0,0);g.lineTo(16,-12);g.stroke();g.restore();
+  var e=(t%1600)/1600;g.strokeStyle=PINK;g.globalAlpha=1-e;g.lineWidth=3;g.beginPath();g.arc(x,y-78,10+e*40,-1.2,.2);g.stroke();g.globalAlpha=1}
+function star(x,y,r1,r2,n,rot){g.beginPath();for(var i=0;i<n*2;i++){var a=i*Math.PI/n+rot,r=i%2?r2:r1;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}g.closePath()}
+function boom(b,t){
+  var e=Math.max(0,(t-b.t0)/650);if(e>1)return false;var s=b.big,r=(e<.25?e/.25:1-(e-.25)*.9)*70*s;
+  mul(function(){g.fillStyle=YEL;star(b.x,b.y,r,r*.55,9,e*.6);g.fill();g.fillStyle=PINK;star(b.x+5,b.y+4,r*.78,r*.42,9,e*.6+.2);g.fill()});
+  g.strokeStyle=INK;g.lineWidth=3;star(b.x,b.y,r,r*.55,9,e*.6);g.stroke();
+  if(e<.5){g.lineWidth=4;g.beginPath();g.arc(b.x,b.y,r*1.4+e*80*s,0,7);g.globalAlpha=1-e*2;g.stroke();g.globalAlpha=1}
+  return true;
+}
+function puff(p,t){var e=Math.max(0,(t-p.t0)/p.life);if(e>1)return false;g.globalAlpha=1-e;g.fillStyle=PAPER2;g.strokeStyle=INK;g.lineWidth=2.5;g.beginPath();g.arc(p.x,p.y-e*40,p.r*(1+e*1.2),0,7);g.fill();g.stroke();g.globalAlpha=1;return true}
+function label(s,x,y,size,col){g.font=size+'px "Dela Gothic One"';g.textAlign='center';g.textBaseline='middle';g.fillStyle=PINK;g.fillText(s,x+2,y+2);g.fillStyle=col||INK;g.fillText(s,x,y)}
+
+var last=0;
+function frame(t){
+  var dt=Math.min(50,t-(last||t));last=t;
+  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,innerWidth,innerHeight);
+  g.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  if(!dotPat){dotPat=g.createPattern(dots,'repeat');bPat=g.createPattern(bdots,'repeat');pPat=g.createPattern(pdots,'repeat')}
+  // солнце, горы, холмы
+  mul(function(){g.fillStyle=YEL;g.beginPath();g.arc(1090,236,78,0,7);g.fill();g.fillStyle='rgba(255,72,176,.55)';g.beginPath();g.arc(1098,244,66,0,7);g.fill()});
+  g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.arc(1090,236,78,0,7);g.stroke();
+  hills(380,46,.006,1.3,'#BFD4E2',bPat);
+  cloud(((t*.006+300)%1700)-200,262,.9);cloud(((t*.004+1100)%1700)-200,214,.7);
+  hills(452,26,.011,4,'rgba(255,232,0,.85)',null);
+  PINES.forEach(function(p){var y=452-Math.sin(p*.011+4)*26-Math.sin(p*.011*2.3+8)*26*.4;g.beginPath();g.moveTo(p,y-34);g.lineTo(p+13,y+4);g.lineTo(p-13,y+4);g.closePath();mul(function(){g.fillStyle=BLUE;g.fill()});g.strokeStyle=INK;g.lineWidth=2.5;g.stroke()});
+  radar(36,GROUND,t);
+  mul(function(){g.fillStyle='rgba(0,104,168,.35)';g.fillRect(0,440,VW,GROUND-440)});
+  // земля
+  g.fillStyle=PAPER2;g.fillRect(-200,GROUND,VW+400,VH-GROUND+200);g.fillStyle=dotPat;g.fillRect(-200,GROUND,VW+400,VH-GROUND+200);
+  g.strokeStyle=INK;g.lineWidth=4;g.beginPath();g.moveTo(0,GROUND);g.lineTo(VW,GROUND);g.stroke();
+  // враг (под туманом)
+  if(enemy&&!enemy.vis&&!over){var ex=tickX(enemy.v);tank(ex,GROUND,enemy.boss?1.35:1,-1,[PINK,'rgba(0,104,168,.5)'],-.3,{star:true})}
+  // туман
+  var tt=t/1000;
+  g.save();
+  fog.forEach(function(f){f.push*=.985});
+  g.strokeStyle=INK;g.lineWidth=7;fog.forEach(function(f){var fx=f.x+Math.sin(tt*.5+f.ph)*10+f.push*220,fy=f.y+Math.cos(tt*.4+f.ph)*5;g.beginPath();g.arc(fx,fy,f.r,0,7);g.stroke()});
+  g.fillStyle=PAPER;fog.forEach(function(f){var fx=f.x+Math.sin(tt*.5+f.ph)*10+f.push*220,fy=f.y+Math.cos(tt*.4+f.ph)*5;g.beginPath();g.arc(fx,fy,f.r-2,0,7);g.fill()});
+  g.fillRect(X0-88,500,VW,GROUND-500);g.strokeStyle=INK;g.lineWidth=3.5;g.beginPath();g.moveTo(X0-86,520);g.lineTo(X0-86,GROUND);g.stroke();
+  g.globalCompositeOperation='multiply';g.fillStyle=pPat;fog.forEach(function(f){var fx=f.x+Math.sin(tt*.5+f.ph)*10+f.push*220,fy=f.y+Math.cos(tt*.4+f.ph)*5;g.beginPath();g.arc(fx+8,fy+16,f.r*.7,0,7);g.fill()});g.fillRect(X0-88,540,VW,GROUND-540);
+  g.restore();
+  g.fillStyle=PAPER2;g.fillRect(X0-90,GROUND+2,VW,VH-GROUND);g.fillStyle=dotPat;g.fillRect(X0-90,GROUND+2,VW,VH-GROUND);
+  g.strokeStyle=INK;g.lineWidth=4;g.beginPath();g.moveTo(0,GROUND);g.lineTo(VW,GROUND);g.stroke();
+  // силуэт врага после промаха
+  if(enemy&&enemy.ping&&!enemy.vis){var px=tickX(enemy.v);g.globalAlpha=.75+.25*Math.sin(t/160);tank(px,GROUND,enemy.boss?1.35:1,-1,null,0,{ghost:true});label('!',px,GROUND-92+Math.sin(t/200)*4,40,PINK);g.globalAlpha=1}
+  // подбитый враг
+  if(enemy&&enemy.vis){var dx=tickX(enemy.v),de=Math.max(0,Math.min(1,(t-enemy.dead)/700));g.save();g.translate(dx,GROUND);g.rotate(-de*.35);g.translate(0,-Math.sin(de*Math.PI)*50);
+    tank(0,0,enemy.boss?1.35:1,-1,[de<1?PINK:'rgba(31,29,36,.55)','rgba(31,29,36,.45)'],-.3+de*.8,{star:true});g.restore();
+    if(Math.random()<.25)smoke.push({x:dx+G.R(-20,20),y:GROUND-30,r:10,t0:t,life:900})}
+  // линейка: числовая прямая
+  var n=ruler.hi-ruler.lo,step=(X1-X0)/n;
+  for(var v=ruler.lo;v<=ruler.hi;v++){var x=tickX(v),big=v===0||v%5===0;
+    g.fillStyle=INK;g.fillRect(x-1.5,GROUND,3,big?18:12);
+    var miss=craters.some(function(c){return c.v===v});
+    if(v===aim){mul(function(){g.fillStyle=YEL;g.beginPath();g.roundRect(x-step*.48,GROUND+16,step*.96,40,8);g.fill()})}
+    else if(v===hover&&phase==='aim'){g.strokeStyle=INK;g.lineWidth=2;g.setLineDash([4,4]);g.beginPath();g.roundRect(x-step*.45,GROUND+18,step*.9,36,8);g.stroke();g.setLineDash([])}
+    var fs=Math.min(26,step*.9/(Math.max(2,num(v).length)*.82));label(num(v),x,GROUND+37,fs,miss?'rgba(31,29,36,.35)':INK);
+    if(miss){g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.moveTo(x-fs*.8,GROUND+46);g.lineTo(x+fs*.8,GROUND+28);g.stroke()}
+  }
+  craters.forEach(function(c){g.fillStyle=INK;g.beginPath();g.ellipse(c.x,GROUND+2,22,6,0,0,7);g.fill()});
+  // игрок
+  var target=aim!=null?aim:hover;
+  if(target!=null&&phase==='aim'){var tx2=tickX(target),mz=MUZ(),d2=tx2-mz.x,h2=170+d2*.16;barrelA+=((Math.atan2((GROUND-6-mz.y)-4*h2,d2))-barrelA)*.18}
+  recoil*=.88;
+  var shakeP=player.hit&&t-player.hit<400?Math.sin(t/20)*4:0;
+  tank(110+shakeP,GROUND,1.05,1,['rgba(255,232,0,1)','rgba(0,104,168,.75)'],barrelA,{recoil:recoil});
+  // траектория прицела
+  if(aim!=null&&phase==='aim'){var m0=MUZ(),tx3=tickX(aim),ty3=GROUND-6,h3=170+(tx3-m0.x)*.16;g.fillStyle=INK;
+    for(var k=1;k<26;k++){var e3=k/26,xx=m0.x+(tx3-m0.x)*e3,yy=m0.y+(ty3-m0.y)*e3-h3*4*e3*(1-e3);g.beginPath();g.arc(xx,yy,k%2?2.2:3.2,0,7);g.fill()}
+    // перекрестие
+    var rx=tx3,ry=GROUND-60,rr=22+Math.sin(t/180)*2;g.strokeStyle=PINK;g.lineWidth=5;g.beginPath();g.arc(rx,ry,rr,0,7);g.moveTo(rx-rr-10,ry);g.lineTo(rx-8,ry);g.moveTo(rx+8,ry);g.lineTo(rx+rr+10,ry);g.moveTo(rx,ry-rr-10);g.lineTo(rx,ry-8);g.stroke();
+    g.strokeStyle=INK;g.lineWidth=2;g.beginPath();g.arc(rx,ry,rr,0,7);g.stroke()}
+  // снаряд
+  if(shell){var s=shell,e=Math.max(0,Math.min(1,(t-s.t0)/s.dur)),sx=s.x0+(s.tx-s.x0)*e,sy=s.y0+(s.ty-s.y0)*e-s.h*4*e*(1-e);
+    s.trail.push(sx,sy);if(s.trail.length>24)s.trail.splice(0,2);
+    for(var q=0;q<s.trail.length;q+=2){g.fillStyle=s.enemy?PINK:BLUE;g.globalAlpha=q/s.trail.length;g.beginPath();g.arc(s.trail[q],s.trail[q+1],3+q/s.trail.length*3,0,7);g.fill()}
+    g.globalAlpha=1;g.fillStyle=INK;g.beginPath();g.arc(sx,sy,8,0,7);g.fill();
+    if(e>=1){if(s.enemy)playerHit();else landed()}}
+  smoke=smoke.filter(function(p){return puff(p,t)});
+  booms=booms.filter(function(b){return boom(b,t)});
+  requestAnimationFrame(frame);
+}
+initFog();drawPips();fireLabel();
+requestAnimationFrame(frame);
+MQ.menu({
+  title:'Tank Strike',
+  intro:{ru:'Вражеские танки прячутся в тумане. Радар даёт пример: ответ и есть координата врага на числовой прямой. Наведи пушку на эту отметку и стреляй.',en:'Enemy tanks hide in the fog. The radar gives a problem: its answer is the enemy’s spot on the number line. Aim the cannon at that mark and fire.'},
+  original:{id:'lineq',ru:'Линейные уравнения',en:'Linear equations',hint:'5(x − 3) = 2x + 6'},
+  play:{ru:'В бой',en:'Into battle'},
+  onStart:startRound
+});
+})();
+</script>
+<script>if(location.pathname.indexOf('/games/')===0)document.write('<script src="/games/rts-student-shell.js"><\/script><script src="/games/rts-embed.js" data-game="tanks"><\/script>')</script>
+</body>
+</html>
