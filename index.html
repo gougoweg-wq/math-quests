@@ -3,84 +3,182 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Math Quests — все игры</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
+<title>Math Quests: игры по математике</title>
+<link rel="stylesheet" href="shared/kit.css">
 <style>
-*{box-sizing:border-box}
-:root{--bg:#0e1124;--panel:#171b36;--line:#2b3163;--fg:#f4f6ff;--muted:#9ea6d6;--y:#ffd43b}
-body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 80% -10%,#2a2470 0%,transparent 60%),radial-gradient(900px 500px at -10% 10%,#0f4a5a 0%,transparent 55%),var(--bg);color:var(--fg);font:18px/1.4 Nunito,system-ui,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:28px max(18px,env(safe-area-inset-left,0px)) 48px}
-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:8px}
-h1{margin:0;font-size:clamp(34px,5vw,54px);font-weight:900;letter-spacing:-.02em}
-h1 span{background:linear-gradient(90deg,#ffd43b,#ff8787,#b197fc);-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--muted);font-weight:800;margin:6px 0 0}
-.legend{display:flex;gap:8px;flex-wrap:wrap}
-h2{margin:34px 0 14px;font-size:24px;font-weight:900;display:flex;align-items:center;gap:10px}
-h2 small{font-size:15px;color:var(--muted);font-weight:800}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-a.card{position:relative;display:flex;flex-direction:column;gap:8px;padding:18px 18px 16px;border-radius:22px;background:var(--panel);border:2px solid var(--line);color:inherit;text-decoration:none;transition:transform .15s,border-color .15s,box-shadow .15s;overflow:hidden}
-a.card::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:var(--c,#4dabf7)}
-a.card:hover,a.card:focus-visible{transform:translateY(-4px);border-color:var(--c,#4dabf7);box-shadow:0 14px 34px rgba(0,0,0,.35);outline:none}
-.top{display:flex;align-items:center;gap:12px}
-.ico{font-size:40px;line-height:1;width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:rgba(255,255,255,.06);flex:none}
-.t{font-weight:900;font-size:21px;line-height:1.15}
-.d{color:#c9cef0;font-weight:700;font-size:16px;margin:0}
-.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
-.tag{font-size:12.5px;font-weight:900;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--muted)}
-.tag.m{background:rgba(255,212,59,.15);color:var(--y)}
-.tag.e{background:rgba(77,171,247,.15);color:#74c0fc}
-footer{margin-top:40px;color:var(--muted);font-weight:700;font-size:15px}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.page{display:grid;grid-template-columns:minmax(270px,320px) 1fr;gap:0 56px;max-width:1500px;margin:0 auto;padding:0 40px 0 0}
+/* левая колонка: выходные данные, как у журнала */
+.mast{position:sticky;top:0;align-self:start;height:100vh;display:flex;flex-direction:column;gap:22px;padding:34px 26px 26px 40px;border-right:2px solid var(--ink);overflow:auto}
+.mast h1{margin:0;font:400 clamp(46px,4.6vw,64px)/.9 var(--display);letter-spacing:-.02em;text-shadow:.05em .04em 0 var(--pink)}
+.mast h1 span{display:block;color:var(--blue);text-shadow:.05em .04em 0 var(--yellow)}
+.lede{margin:0;font:600 19px/1.4 var(--body);max-width:24ch}
+.idx{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.idx a{display:grid;grid-template-columns:14px 1fr auto;align-items:baseline;gap:8px;padding:11px 2px;border-bottom:1px solid rgba(31,29,36,.25);color:inherit;text-decoration:none;font-weight:600}
+.idx a b{width:12px;height:12px;border:2px solid var(--ink);background:var(--sh);align-self:center}
+.idx a small{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.idx a:hover span,.idx a:focus-visible span{background:var(--yellow);box-shadow:0 0 0 3px var(--yellow)}
+.lang{display:flex;align-self:flex-start;border:2px solid var(--ink);border-radius:7px;overflow:hidden}
+.lang button{font:800 13px/1 var(--body);letter-spacing:.04em;padding:7px 11px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.how{margin-top:auto;font-size:14.5px;line-height:1.45;color:var(--muted);display:grid;gap:8px}
+.how p{margin:8px 0 0}
+.how summary{cursor:pointer;font:700 14.5px var(--body);color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.how kbd{font:700 13px var(--body);color:var(--ink);border:1.5px solid var(--ink);border-radius:5px;padding:0 5px;background:var(--paper);box-shadow:1px 2px 0 var(--ink)}
+.how code{font:600 13.5px ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--paper-2);padding:3px 6px;border-radius:4px;display:inline-block;margin-top:4px}
+main{padding:34px 0 80px;min-width:0}
+/* раздел */
+.sec{margin:0 0 84px;scroll-margin-top:24px}
+.sec-h{display:grid;grid-template-columns:1fr;gap:6px;align-items:end;border-left:14px solid var(--sh);padding-left:16px;margin:0 0 30px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.sec-h h2{margin:0;font:400 clamp(34px,3.4vw,52px)/1 var(--display);letter-spacing:-.01em}
+.sec-h p{margin:0;color:var(--muted);font-weight:600;font-size:16.5px}
+/* каталог: 12 колонок, разные ширины, ступенчатые ряды */
+.cat{display:grid;grid-template-columns:repeat(12,1fr);gap:46px 34px;align-items:start}
+.g{grid-column:span 4;position:relative;display:flex;flex-direction:column;gap:12px;color:inherit;text-decoration:none}
+.g.w7{grid-column:span 7}.g.w5{grid-column:span 5}.g.w6{grid-column:span 6}.g.w4{grid-column:span 4}.g.w8{grid-column:span 8}
+.g.dn{margin-top:46px}
+.g.wide{grid-column:1/-1;display:grid;grid-template-columns:7fr 5fr;gap:6px 34px;align-items:center;margin-top:10px}
+.g.wide .shot{grid-row:1/span 4}
+.g.wide.rev{grid-template-columns:5fr 7fr;margin:0 0 10px}
+.g.wide.rev .shot{grid-column:2}
+.g.wide.rev h3,.g.wide.rev p,.g.wide.rev .tags{grid-column:1}
+.g.wide h3{font-size:31px}
+.g.wide .tags{align-self:start}
+.shot{position:relative;aspect-ratio:16/9;border:2px solid var(--ink);border-radius:var(--r);overflow:hidden;background:var(--paper-2);
+  box-shadow:0 0 0 var(--sh,var(--blue));transform:rotate(var(--rot,0deg));transition:transform .28s var(--ease-out),box-shadow .28s var(--ease-out)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover}
+.shot.none{background-image:radial-gradient(rgba(31,29,36,.18) 28%,transparent 31%);background-size:7px 7px}
+.g.w7 .shot,.g.w8 .shot,.g.wide .shot{box-shadow:9px 10px 0 var(--sh,var(--blue))}
+.g:hover .shot,.g:focus-visible .shot{transform:rotate(0deg) translate(-4px,-5px);box-shadow:14px 16px 0 var(--sh,var(--blue))}
+.g:focus-visible{outline:none}.g:focus-visible .shot{outline:3px solid var(--pink);outline-offset:4px}
+.shot{order:1;margin-bottom:6px}.g h3{order:3}.g p{order:4}.g .tags{order:5}
+.g h3{margin:4px 0 0;font:400 25px/1.05 var(--display);letter-spacing:-.01em}
+.g.w7 h3,.g.w8 h3{font-size:31px}
+.g h3 span{background:linear-gradient(transparent 62%,var(--yellow) 62%,var(--yellow) 92%,transparent 92%);background-size:0 100%;background-repeat:no-repeat;transition:background-size .3s var(--ease-out)}
+.g:hover h3 span,.g:focus-visible h3 span{background-size:100% 100%}
+.g p{margin:0;font-size:16.5px;line-height:1.42;max-width:46ch}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font:700 12.5px/1 var(--body);letter-spacing:.02em;padding:5px 8px;border:1.5px solid var(--ink);border-radius:5px}
+.tag.l{background:var(--paper-2)}
+.tag.d3{background:var(--ink);color:var(--paper)}
+.tag.en{color:var(--blue);border-color:var(--blue)}
+footer{border-top:2px solid var(--ink);padding-top:16px;color:var(--muted);font-size:14.5px;display:flex;flex-wrap:wrap;gap:6px 26px}
+@media (max-width:1100px){
+  .page{grid-template-columns:1fr;padding:0 24px}
+  .mast{position:static;height:auto;border-right:0;border-bottom:2px solid var(--ink);padding:28px 0 24px;display:grid;grid-template-columns:1fr 1fr;gap:18px 32px}
+  .mast h1{grid-column:1/-1}
+  .how{margin-top:0}
+}
+@media (max-width:760px){
+  .mast .idx{display:none}
+  .mast{grid-template-columns:1fr auto;align-items:end;gap:10px 14px;padding:18px 0 16px}
+  .mast h1{grid-column:1;font-size:40px}
+  .mast .lang{grid-column:2;grid-row:1;align-self:end}
+  .lede{grid-column:1/-1;font-size:16px;max-width:none}
+  .mast .how{display:none}
+  main{padding-top:24px}
+  .g.wide.rev .shot,.g.wide.rev h3,.g.wide.rev p,.g.wide.rev .tags{grid-column:auto}
+  .lang{justify-self:start}
+  .cat{gap:40px 0}
+  .g,.g.w4,.g.w5,.g.w6,.g.w7,.g.w8,.g.wide{grid-column:1/-1}
+  .g.wide{display:flex}
+  .g.dn{margin-top:0}
+  .sec-h{align-items:center}
+}
 </style>
 </head>
-<body>
-<div class="wrap">
-<header>
-  <div><h1>🎮 <span>Math Quests</span></h1><p class="sub">24 мини-игры по математике. Звук выключен по умолчанию, ⏸ / P — пауза, 🏠 — вернуться сюда.</p></div>
-  <div class="legend"><span class="tag m">🎛 тема + сложность</span><span class="tag e">EN</span><span class="tag">3D</span></div>
-</header>
-
-<h2>➕ Счёт, сложение и вычитание <small>состав числа, десятки, переход через разряд</small></h2>
-<div class="grid">
-  <a class="card" style="--c:#ffcf5c" href="anya.html"><div class="top"><div class="ico">🚀</div><div class="t">Звёздный курьер</div></div><p class="d">Развози посылки по планетам: 8 галактик от «до 10» до двузначных.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span></div></a>
-  <a class="card" style="--c:#f783ac" href="konfety.html"><div class="top"><div class="ico">🍬</div><div class="t">Конфетная фабрика</div></div><p class="d">Раскладывай конфеты по коробкам по 10 и корми монстрика.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span></div></a>
-  <a class="card" style="--c:#ff922b" href="stable/"><div class="top"><div class="ico">🐴</div><div class="t">Конюшня</div></div><p class="d">Вычитание с переходом: развязывай связки морковок и открывай ящики.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span></div></a>
-  <a class="card" style="--c:#51cf66" href="pond/"><div class="top"><div class="ico">🐸</div><div class="t">Frog River</div></div><p class="d">Прыгай на кувшинку с правильным ответом. Дополни до 10 или любая тема.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span><span class="tag e">EN</span></div></a>
-  <a class="card" style="--c:#cc5de8" href="nitro/"><div class="top"><div class="ico">🏎️</div><div class="t">Nitro Ten</div></div><p class="d">Заправь болид ровно до 10: разрежь ряд нитро в нужном месте.</p><div class="tags"><span class="tag e">EN</span><span class="tag">3D</span></div></a>
-  <a class="card" style="--c:#4dabf7" href="truck/"><div class="top"><div class="ico">🚚</div><div class="t">Ten Truck</div></div><p class="d">Грузовик берёт ровно 10 блоков. Сколько не хватает до десятка?</p><div class="tags"><span class="tag e">EN</span><span class="tag">3D</span></div></a>
+<body class="mq">
+<div class="mq-grain" aria-hidden="true"></div>
+<div class="page">
+  <aside class="mast">
+    <h1>Math<span>Quests</span></h1>
+    <p class="lede" id="lede"></p>
+    <div class="lang" role="group" aria-label="Язык / Language"><button type="button" data-l="ru">RU</button><button type="button" data-l="en">EN</button></div>
+    <ol class="idx" id="idx"></ol>
+    <div class="how" id="how"></div>
+  </aside>
+  <main id="main"></main>
 </div>
-
-<h2>✖️ Умножение и деление <small>ряды, таблица, остаток, приёмы</small></h2>
-<div class="grid">
-  <a class="card" style="--c:#ff8c42" href="nathan.html"><div class="top"><div class="ico">🤖</div><div class="t">Робот-строитель</div></div><p class="d">Считай предметы в рядах — каждый ответ добавляет кубик в башню.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span><span class="tag">3D</span></div></a>
-  <a class="card" style="--c:#e8a15b" href="cookies.html"><div class="top"><div class="ico">🍪</div><div class="t">Cookie Bakery</div></div><p class="d">Выпекай ряды печенья: умножение рядами или «сколько рядов?».</p><div class="tags"><span class="tag m">🎛 тема + сложность</span><span class="tag e">EN</span></div></a>
-  <a class="card" style="--c:#ffd43b" href="moon/"><div class="top"><div class="ico">🌙</div><div class="t">Moon Hopper</div></div><p class="d">Прыжки по 2, 5 и 10: подбери ботинки и число прыжков до флага.</p><div class="tags"><span class="tag e">EN</span><span class="tag">3D</span></div></a>
-  <a class="card" style="--c:#fd7e14" href="hoops/"><div class="top"><div class="ico">🏀</div><div class="t">Hoop Maths</div></div><p class="d">Ты тренер и снайпер: выбери точку и число мячей, набери ровно цель.</p><div class="tags"><span class="tag e">EN</span><span class="tag">3D</span></div></a>
-  <a class="card" style="--c:#40c057" href="teams.html"><div class="top"><div class="ico">⚽</div><div class="t">Pick the Teams</div></div><p class="d">Деление с остатком: сколько полных команд и кто сидит на скамейке.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span><span class="tag e">EN</span></div></a>
-  <a class="card" style="--c:#35f07a" href="andrey.html"><div class="top"><div class="ico">🔐</div><div class="t">Взлом сейфа</div></div><p class="d">Быстрое умножение, уравнения и задачи-ловушки. Выбирай дверь и запоминай код.</p><div class="tags"><span class="tag m">🎛 тема</span><span class="tag">3D</span></div></a>
-</div>
-
-<h2>🍕 Дроби и проценты <small>доли, общий знаменатель, скидки, растворы</small></h2>
-<div class="grid">
-  <a class="card" style="--c:#ffe066" href="keeper.html"><div class="top"><div class="ico">🧤</div><div class="t">Fraction Keeper</div></div><p class="d">Вратарь ловит мяч в углу с ответом. Дроби — или любая тема.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span><span class="tag e">EN</span></div></a>
-  <a class="card" style="--c:#7df9ff" href="laser.html"><div class="top"><div class="ico">🛸</div><div class="t">Дробь от числа</div></div><p class="d">Режь лазером целое на равные части и сбивай корабли.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span></div></a>
-  <a class="card" style="--c:#b79cff" href="duel/"><div class="top"><div class="ico">🧙</div><div class="t">Дуэль магов</div></div><p class="d">Собери из рун-дробей заклинание, ровно равное силе щита.</p><div class="tags"></div></a>
-  <a class="card" style="--c:#e0b15a" href="loot/"><div class="top"><div class="ico">🏴‍☠️</div><div class="t">Добыча пиратов</div></div><p class="d">Раздели сундук на равные кучки и забери свою долю.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span></div></a>
-  <a class="card" style="--c:#748ffc" href="triples.html"><div class="top"><div class="ico">🃏</div><div class="t">Triple Match</div></div><p class="d">Найди тройку: дробь, десятичная и проценты с одним значением.</p><div class="tags"><span class="tag e">EN</span></div></a>
-  <a class="card" style="--c:#ff5a1f" href="flip/"><div class="top"><div class="ico">👟</div><div class="t">Перекуп</div></div><p class="d">Где самая большая скидка в процентах? Успей раньше конкурента.</p><div class="tags"><span class="tag m">🎛 сложность</span></div></a>
-  <a class="card" style="--c:#3dffb0" href="lab/"><div class="top"><div class="ico">🧪</div><div class="t">Лаборатория</div></div><p class="d">Растворы и концентрация: составь уравнение и получи точный процент.</p><div class="tags"><span class="tag">3D</span></div></a>
-</div>
-
-<h2>🧮 Уравнения и алгебра <small>подобные слагаемые, скобки, производная</small></h2>
-<div class="grid">
-  <a class="card" style="--c:#c8a24a" href="vesy/"><div class="top"><div class="ico">⚖️</div><div class="t">Весы</div></div><p class="d">Убирай одинаковое с обеих чаш, пока не останется x.</p><div class="tags"><span class="tag m">🎛 тема + сложность</span></div></a>
-  <a class="card" style="--c:#94d82d" href="tanks.html"><div class="top"><div class="ico">🛡</div><div class="t">Tank Strike</div></div><p class="d">Реши уравнение, наведи пушку на x и стреляй. Промах — минус броня.</p><div class="tags"></div></a>
-  <a class="card" style="--c:#5cf2a0" href="reactor.html"><div class="top"><div class="ico">⚛️</div><div class="t">Term Reactor</div></div><p class="d">Сталкивай подобные слагаемые и раскрывай скобки.</p><div class="tags"><span class="tag e">EN</span></div></a>
-  <a class="card" style="--c:#ff6b6b" href="koloda.html"><div class="top"><div class="ico">🂠</div><div class="t">Колода X</div></div><p class="d">Текстовые задачи: выбирай карты-выражения и бей монстров.</p><div class="tags"></div></a>
-  <a class="card" style="--c:#ff3df0" href="slope/"><div class="top"><div class="ico">📈</div><div class="t">Касательная</div></div><p class="d">НМТ: найди f′(x₀) и направь луч точно в звезду.</p><div class="tags"></div></a>
-</div>
-
-<footer>Для учителя: в играх с меню выбор темы и сложности запоминается. «⭐ Как в уроке» — исходные задания урока.</footer>
-</div>
+<script>
+// Каталог. Названия совпадают с title_ru/title_en в <игра>/game.json, картинки — <игра>/thumb.webp и thumb-en.webp (кадры из самих игр).
+// Строка игры: [id, RU название, RU описание, RU тема урока, EN название, EN описание, EN тема урока, метки]
+var SECTIONS = [
+  {id:'count', t:['Счёт и десятки','Counting and tens'], n:['состав числа, дополнение до 10, переход через разряд','number bonds, making 10, crossing the tens'], games:[
+    ['pond','Лягушачья переправа','Кувшинки плывут по реке, на каждой ответ. Прыгай только на верную, иначе лягушка искупается.','Дополни до 10','Frog River','Lily pads drift down the river, each with an answer. Hop only onto the right one or the frog gets a bath.','Make 10',['en']],
+    ['courier','Звёздный курьер','Веди корабль к планете с ответом, облетая астероиды. Восемь галактик: от «до 10» до двузначных.','Счёт до 100','Star Courier','Fly the parcel to the planet with the answer and dodge the asteroids. Eight galaxies, from numbers to 10 up to two-digit sums.','Counting to 100',[]],
+    ['konfety','Конфетная фабрика','Собери ответ ящиками по сто, коробками по десять и конфетами. Десятая конфета сама пакуется в коробку.','Десятки и единицы','Candy Factory','Build the answer from crates of 100, boxes of 10 and loose sweets. The tenth sweet packs itself into a box.','Tens and ones',[]],
+    ['stable','Конюшня','Не хватает морковок? Развяжи связку из десяти. Тетрадь тут же показывает вычитание столбиком.','Вычитание с переходом','The Stable','Not enough carrots? Untie a bundle of ten. The notebook shows the column subtraction as you go.','Subtracting across a ten',[]],
+    ['nitro','Нитро-десятка','Режь шланг с нитро на отметке с ответом. Точный рез, и болид уходит в отрыв.','Дополни до 10','Nitro Ten','Cut the nitro hose at the mark with the answer. A clean cut sends your car ahead of the rival.','Make 10',['3d','en']],
+    ['truck','Грузовик-десятка','В кузов помещается ровно десять. Кран берёт ящик с недостающим числом.','Дополни до 10','Ten Truck','The truck takes exactly ten. Swing the crane to the crate with the missing number.','Make 10',['3d','en']]
+  ]},
+  {id:'mul', t:['Умножение и деление','Multiplying and dividing'], n:['ряды, прыжки, таблица, деление с остатком','rows, skip counting, times tables, remainders'], games:[
+    ['robot','Робот-строитель','Выбери блок с ответом и опусти его на башню. Ошибёшься, и блок упадёт.','Умножение рядами','Robot Builder','Pick the block with the answer and drop it onto the tower. Get it wrong and the block won’t hold.','Rows and groups',['3d']],
+    ['cookies','Пекарня печенья','Вырежи из теста прямоугольник: столько-то рядов по столько-то. В уроке умножение чередуется с делением.','Ряды и группы','Cookie Bakery','Cut a rectangle out of the dough: so many rows of so many. The lesson mixes multiplying and dividing.','Rows and groups',['en']],
+    ['moon','Лунные прыжки','Подбери ботинки на 1, 2, 5 или 10 и число прыжков, чтобы встать точно на флаг.','Прыжки по 2, 5, 10','Moon Hopper','Choose boots that jump 1, 2, 5 or 10 and the number of hops to land exactly on the flag.','Hops of 2, 5 and 10',['3d','en']],
+    ['hoops','Баскетбольная математика','Кольца с ответами висят над площадкой. Выбери верное и попади, поймав силу броска.','Точка × мячи = цель','Hoop Maths','Hoops with answers hang over the court. Pick the right one and time your throw.','Spot × balls = target',['3d','en']],
+    ['teams','Собери команды','Отправь каждого игрока к флагу с его ответом. В уроке: сколько полных команд и кто на скамейке.','Деление с остатком','Pick the Teams','Send each player to the flag with their answer. In the lesson: how many full teams, and who sits on the bench?','Division with remainders',['en']],
+    ['safe','Взлом сейфа','Выбери замок по сложности, реши пример и поверни диск. Код в конце набираешь по памяти.','Быстрое умножение','Safe Cracker','Choose a lock, solve it and turn the dial. At the end you type the code from memory.','Quick multiplication',['3d']]
+  ]},
+  {id:'frac', t:['Дроби и проценты','Fractions and percentages'], n:['доли, дробь от числа, сравнение, скидки, растворы','parts of a whole, fractions of amounts, discounts, mixtures'], games:[
+    ['keeper','Вратарь дробей','Ответы висят в углах ворот. Прыгни в нужный угол и поймай мяч, когда кольцо станет зелёным.','Действия с дробями','Fraction Keeper','Answers hang in the corners of the goal. Dive to the right one and catch the ball when the ring turns green.','Fraction sums',['en']],
+    ['laser','Дробь от числа','Разрежь линейку на равные части лазером и сбей корабль с нужной долей.','Дробь от числа','Fraction Laser','Slice the ruler into equal parts with the laser and hit the ship carrying the right share.','Fractions of amounts',[]],
+    ['duel','Дуэль магов','Собери из рун заклинание, ровно равное силе щита противника.','Дроби с разными знаменателями','Wizard Duel','Build a spell from rune fractions that exactly matches your rival’s shield.','Unlike denominators',[]],
+    ['loot','Добыча пиратов','Мешки едут по палубе. Подцепи крюком тот, где твоя честная доля.','Доля от количества','Pirate Loot','Sacks slide along the deck. Hook the one that holds your fair share.','Sharing equally',[]],
+    ['triples','Тройки','Найди три карты с одним значением: дробь, десятичная, проценты.','Дробь, десятичная, %','Triple Match','Find three cards worth the same: a fraction, a decimal and a percentage.','Fractions, decimals, %',['en']],
+    ['flip','Перекуп','Где скидка больше в процентах? Перекупи кроссовки раньше конкурента.','Проценты и скидки','Sneaker Flip','Which discount is bigger in percent? Grab the trainers before your rival does.','Percentages and discounts',[]],
+    ['lab','Лаборатория','Отмерь раствор на весах ровно до ответа и проверь анализом.','Концентрация растворов','Solution Lab','Weigh out exactly the answer on the scale, then run the test.','Mixtures and percentages',['3d']]
+  ]},
+  {id:'eq', t:['Уравнения и алгебра','Equations and algebra'], n:['весы, подобные слагаемые, скобки, производная','balances, like terms, brackets, derivatives'], games:[
+    ['vesy','Весы','Убирай одинаковое с обеих чаш, пока на одной не останется один x.','Уравнения на весах','Balance Scales','Take the same off both pans until x stands alone.','Balancing equations',[]],
+    ['tanks','Танковый удар','Враг прячется в тумане. Реши уравнение, и ответ покажет его точку на прямой. Наведи пушку и стреляй.','Линейные уравнения','Tank Strike','The enemy hides in the fog. Solve the equation: the answer is its spot on the number line. Aim and fire.','Linear equations',[]],
+    ['reactor','Реактор','Подноси пример к шару с ответом. Подобные слагаемые сливаются, множитель раскрывает скобку.','Подобные слагаемые','Term Reactor','Drag each problem onto the orb with its answer. Like terms merge, a multiplier opens the brackets.','Like terms',['en']],
+    ['koloda','Колода X','Текстовые задачи как карты: выбери выражение и бей им монстров.','Задачи на уравнения','Deck X','Word problems become cards: pick the right expression and play it against the monsters.','Word problems',[]],
+    ['slope','Касательная','Набери k = f′(x₀): луч летит по касательной к звезде. Десять звёзд складываются в созвездие.','Производная в точке','Tangent','Set k = f′(x₀) and the beam flies along the tangent to the star. Ten stars make a constellation.','Derivative at a point',[]]
+  ]}
+];
+var TXT = {
+  lede: ['Выбирай игру. В каждой твой ответ становится ходом: прыжком, выстрелом, резом или броском.', 'Pick a game. In every one, your answer is your move: a hop, a shot, a cut or a throw.'],
+  how: ['<details><summary>Для учителя</summary><p>Каждая игра выросла из урока: его тема стоит первой, в меню есть ещё восемь тем и три уровня.</p><p>Пауза: <kbd>P</kbd>. Звук выключен, пока его не включат.</p><p>Ссылка сразу в раунд, без меню: <code>pond/?topic=frac&amp;level=medium</code></p></details>', '<details><summary>For teachers</summary><p>Each game grew out of a lesson: its topic comes first, and the menu has eight more topics and three levels.</p><p>Pause with <kbd>P</kbd>. Sound stays off until it is turned on.</p><p>Link straight into a round, no menu: <code>pond/?topic=frac&amp;level=medium&amp;lang=en</code></p></details>'],
+  lesson: ['урок: ', 'lesson: '], en: ['на английском', 'English lesson'],
+  foot: ['<span>Math Quests</span><span>Без регистрации и рекламы. Работает на компьютере и планшете.</span>', '<span>Math Quests</span><span>No sign-up, no ads. Works on a computer or a tablet.</span>'],
+  title: ['Math Quests: игры по математике', 'Math Quests: maths games']
+};
+var L = 'ru';
+try { var q = new URLSearchParams(location.search).get('lang'); L = q === 'en' || q === 'ru' ? q : (localStorage.getItem('mq:lang') === 'en' ? 'en' : 'ru'); } catch (e) {}
+// у каждого раздела своя раскладка в 12 колонках и свой цвет тени
+var LAY = [['w7','w5 dn','w4','w4 dn','w4','wide'], ['wide rev','w4','w4 dn','w4','w5','w7 dn'], ['w5','w7 dn','w6','w6 dn','w4','w4 dn','w4'], ['w8','w4 dn','w4','w4 dn','w4']];
+var ALT = {4: ['w7','w5 dn','w5','w7 dn'], 6: ['w5','w7 dn','w4','w4 dn','w4','wide']};   // если в разделе другое число игр
+var HIDE = [];   // ещё не выложены
+var SC = ['var(--blue)','var(--pink)','var(--yellow)','var(--ok)'];
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function render(){
+  var E = L === 'en' ? 1 : 0, n = 0, html = '', ih = '';
+  document.documentElement.lang = L; document.title = TXT.title[E];
+  document.getElementById('lede').textContent = TXT.lede[E];
+  document.getElementById('how').innerHTML = TXT.how[E];
+  document.querySelectorAll('.lang button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === L)); });
+  SECTIONS.forEach(function(s, si){
+    ih += '<li style="--sh:'+SC[si % SC.length]+'"><a href="#'+s.id+'"><b></b><span>'+esc(s.t[E])+'</span><small>'+s.games.filter(function(g){ return HIDE.indexOf(g[0]) < 0; }).length+'</small></a></li>';
+    html += '<section class="sec" id="'+s.id+'" style="--sh:'+SC[si % SC.length]+'"><div class="sec-h"><h2>'+esc(s.t[E])+'</h2><p>'+esc(s.n[E])+'</p></div><div class="cat">';
+    var games = s.games.filter(function(g){ return HIDE.indexOf(g[0]) < 0; }), lay = LAY[si % LAY.length];
+    if (lay.length !== games.length) lay = ALT[games.length] || lay;
+    games.forEach(function(g, gi){
+      n++;
+      var w = lay[gi] || 'w4', rot = ((n * 37) % 5 - 2) * 0.35, tags = '<span class="tag l">'+TXT.lesson[E]+esc(E ? g[6] : g[3])+'</span>';
+      if (g[7].indexOf('3d') >= 0) tags += '<span class="tag d3">3D</span>';
+      if (!E && g[7].indexOf('en') >= 0) tags += '<span class="tag en">'+TXT.en[E]+'</span>';
+      html += '<a class="g '+w+'" href="'+g[0]+'/" style="--rot:'+rot.toFixed(2)+'deg">'+
+        '<div class="shot"><img src="'+g[0]+'/'+(E ? 'thumb-en.webp' : 'thumb.webp')+'" alt="" width="640" height="360" decoding="async" onerror="if(/thumb-en/.test(this.src)){this.src=this.src.replace(\'thumb-en\',\'thumb\')}else{this.parentNode.className+=\' none\';this.remove()}"></div>'+
+        '<h3><span>'+esc(E ? g[4] : g[1])+'</span></h3><p>'+esc(E ? g[5] : g[2])+'</p><div class="tags">'+tags+'</div></a>';
+    });
+    html += '</div></section>';
+  });
+  html += '<footer>'+TXT.foot[E]+'</footer>';
+  document.getElementById('main').innerHTML = html; document.getElementById('idx').innerHTML = ih;
+}
+document.querySelectorAll('.lang button').forEach(function(b){ b.onclick = function(){ L = b.getAttribute('data-l'); try { localStorage.setItem('mq:lang', L); } catch (e) {} render(); }; });
+render();
+</script>
 </body>
 </html>
